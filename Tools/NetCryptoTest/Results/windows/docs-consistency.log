@@ -1,0 +1,46 @@
+=== docs-consistency-check ===
+cmd: python Reference/check_results_consistency.py
+cwd: D:\123\0.97\Tools\NetCryptoTest
+RESULTS-CONSISTENCY: canonical=D:\123\0.97\Tools\NetCryptoTest\Results
+RESULTS-CONSISTENCY: fresh    =D:\123\0.97\Tools\NetCryptoTest\Results\windows
+
+MATCH  C++ oracle           canonical total=13   cases=13  | fresh total=13   cases=13 
+MATCH  C# official vectors  canonical total=13   cases=13  | fresh total=13   cases=13 
+MATCH  compare_cipher       canonical total=12   cases=13  | fresh total=12   cases=13 
+MATCH  cross_language       canonical total=12   cases=12  | fresh total=12   cases=12 
+DRIFT  stream_check         canonical total=6    cases=6   | fresh total=3    cases=3  
+       extra cases present ONLY in the canonical log (not emitted by current scripts):
+         - M-RND2
+         - M-RND3
+         - M2-RND1
+DRIFT  framing_check        canonical total=11   cases=11  | fresh total=6    cases=6  
+       extra cases present ONLY in the canonical log (not emitted by current scripts):
+         - F-SERIAL-SEND
+         - F-SERIAL-SEQ
+         - F-SERIAL-SKIP
+         - F-SIZE-DEC
+         - F-SIZE-ENC
+DRIFT  keyload_check        canonical total=9    cases=9   | fresh total=6    cases=6  
+       extra cases present ONLY in the canonical log (not emitted by current scripts):
+         - K-BUF-DEC
+         - K-BUF-ENC
+         - K-BUF-XOR
+DRIFT  spe_xor_check        canonical total=8    cases=8   | fresh total=7    cases=7  
+       extra cases present ONLY in the canonical log (not emitted by current scripts):
+         - X-NULL
+MATCH  integration_check    canonical total=4    cases=4   | fresh total=4    cases=4  
+
+doc claims vs current scripts:
+  stream-check.log     README.md          claims 3
+  stream-check.log     parity-report.txt  claims 3
+  framing-check.log    README.md          claims 6
+  framing-check.log    parity-report.txt  claims 6
+  keyload-check.log    README.md          claims 6
+  keyload-check.log    parity-report.txt  claims 6
+  spe-xor-check.log    README.md          claims 7
+  spe-xor-check.log    parity-report.txt  claims 7
+
+RESULTS-CONSISTENCY: RESULT=DRIFT  drifted=4 of 9 pairs
+RESULTS-CONSISTENCY: the drifted logs were NOT produced by the current
+                     tree; do not cite their totals as reproducible.
+EXIT_CONSISTENCY=1

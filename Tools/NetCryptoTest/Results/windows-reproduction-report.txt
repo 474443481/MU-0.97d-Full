@@ -286,6 +286,31 @@ SHA256：E16F5E13C5F473E9C24953ECC3BC92C10620D47AA450F4526366D8BD04C523DE
   因此这份日志同时证明“构建脚本与源码在干净树上自洽”。
   注意：浅克隆里仍然需要 DOTNET_ROLL_FORWARD=LatestMajor（本机无 .NET 8 运行时）。
 
+7.5 日志一致性校验器（Reference/check_results_consistency.py，新增）
+  前面第三节点出的问题2/问题3（4 个日志数字与脚本不符）原本只能靠人眼看。
+  现在做成可执行判定：读分支基线日志与本机现场日志，比对【用例名集合】与
+  【total 数值】，任何一边多出用例即判 DRIFT。
+  用法：cd Tools/NetCryptoTest && python Reference/check_results_consistency.py
+  本次结果（退出码 1，表示存在漂移）：
+    MATCH  C++ oracle           canonical 13/13  fresh 13/13
+    MATCH  C# official vectors  canonical 13/13  fresh 13/13
+    MATCH  compare_cipher       canonical 12/12  fresh 12/12
+    MATCH  cross_language       canonical 12/12  fresh 12/12
+    MATCH  integration_check    canonical    4/4  fresh    4/4
+    DRIFT  stream_check         canonical  6/6   fresh  3/3  多出 M2-RND1, M-RND2, M-RND3
+    DRIFT  framing_check        canonical 11/11  fresh  6/6  多出 F-SERIAL-SEQ/SKIP/SEND, F-SIZE-ENC/DEC
+    DRIFT  keyload_check        canonical  9/9   fresh  6/6  多出 K-BUF-XOR/ENC/DEC
+    DRIFT  spe_xor_check        canonical  8/8   fresh  7/7  多出 X-NULL
+  规律：4 个漂移日志都是当前脚本输出的【严格超集】——说明它们由分支上已不存在的
+  更早版本脚本产生，不是“少了几个用例”，而是“产生者不在树上”。
+  反方向（现场有、基线无）：0 个。
+  日志：D:\123\0.97\Tools\NetCryptoTest\Results\windows\docs-consistency.log
+  状态说明：D:\123\0.97\Tools\NetCryptoTest\Results\RESULTS-LOG-STATUS.txt
+  处理原则（已写入该状态文件）：这 4 个日志保持字节原样，既不改成 3/6/6/7，
+  也不倒填 16 个用例去凑旧数字。改数字会毁掉不一致的证据；倒填用例等于把
+  “事后发明的测试”当成原始结果，比数字错更糟。要补用例就按新名字、新日志
+  单独写，不要回头为一个没有产生者的数字背书。
+
 
 八、仍未验证（NOT VERIFIED，不得写成已通过）
 --------------------------------------------
@@ -305,8 +330,9 @@ SHA256：E16F5E13C5F473E9C24953ECC3BC92C10620D47AA450F4526366D8BD04C523DE
 --------------
 1. 先修 HEAD：把 d72d46b 那两行三元表达式按原意改回（`: 1` 与 `: 0`），
    否则任何人都无法从分支复现 C++ 13/13。建议直接在分支上补一个修正提交。
-2. 统一日志与脚本：要么把 stream/framing/keyload/SPE 的脚本补到 6/11/9/8 条真实用例，
-   要么把 Results 里那 4 个日志改回脚本能产出的 3/6/6/7，别让数字对不上。
+2. 统一日志与脚本：见 7.5。校验器已能量化判定，4 个漂移日志保持原样并标为
+   不可复现，引用时以 Results/windows/ 与 RESULTS-LOG-STATUS.txt 为准。
+   若确实想要那些用例，按新名字新日志补写，不要倒填。
 3. 建议给 C# 工程加一行可移植性说明：net8.0 目标 + 无 8.0 运行时机器需
    DOTNET_ROLL_FORWARD=LatestMajor，或把 TFM 提到 net9.0/net10.0。
 4. 真实联机那一步必须另开任务：起服务端、抓 C3/C4 真实字节、比对 C2 大小端，
