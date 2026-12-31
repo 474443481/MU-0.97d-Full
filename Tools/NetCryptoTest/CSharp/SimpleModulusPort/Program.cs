@@ -34,6 +34,20 @@ namespace SimpleModulusPort
             }
             Console.WriteLine("KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK");
 
+            // Multi-block stream mode: encrypt an 8-aligned buffer, decrypt it back.
+            if (args.Length >= 3 && args[0] == "--stream")
+            {
+                byte[] src = FromHex(args[1]);
+                int len = int.Parse(args[2]);
+                byte[] ct = EncryptStream(src, len);
+                Tuple<byte[], int> d = DecryptStream(ct);
+                bool ok = d.Item2 == len && MemEqual(d.Item1, src, src.Length);
+                Console.WriteLine($"STREAM plain={args[1]} len={len} cipher={ToHex(ct)} " +
+                    $"dec={ToHex(d.Item1)} declen={d.Item2} status={(ok ? "PASS" : "FAIL")}");
+                Environment.ExitCode = ok ? 0 : 1;
+                return;
+            }
+
             // Cross-language mode: decrypt an externally supplied 11-byte ciphertext hex.
             if (args.Length >= 2 && args[0] == "--decrypt")
             {
@@ -103,6 +117,40 @@ namespace SimpleModulusPort
             byte[] pt = new byte[BlockSize];
             int r = DecryptBlock(pt, ct);
             return Tuple.Create(pt, r);
+        }
+
+        private static byte[] EncryptStream(byte[] src, int len)
+        {
+            int blocks = (len + BlockSize - 1) / BlockSize;
+            byte[] outBuf = new byte[blocks * EncBlockSize];
+            for (int i = 0; i < blocks; ++i)
+            {
+                int n = Math.Min(BlockSize, len - BlockSize * i);
+                byte[] block = new byte[BlockSize];
+                Array.Copy(src, BlockSize * i, block, 0, BlockSize);
+                byte[] enc = new byte[EncBlockSize];
+                EncryptBlock(enc, block, n);
+                Array.Copy(enc, 0, outBuf, EncBlockSize * i, EncBlockSize);
+            }
+            return outBuf;
+        }
+
+        private static Tuple<byte[], int> DecryptStream(byte[] ct)
+        {
+            int blocks = ct.Length / EncBlockSize;
+            byte[] plain = new byte[blocks * BlockSize];
+            int total = 0;
+            for (int i = 0; i < blocks; ++i)
+            {
+                byte[] block = new byte[EncBlockSize];
+                Array.Copy(ct, EncBlockSize * i, block, 0, EncBlockSize);
+                byte[] pt = new byte[BlockSize];
+                int r = DecryptBlock(pt, block);
+                if (r < 0) return Tuple.Create(plain, -1);
+                Array.Copy(pt, 0, plain, BlockSize * i, BlockSize);
+                total += r;
+            }
+            return Tuple.Create(plain, total);
         }
 
         private static void EncryptBlock(byte[] target, byte[] src, int nSize)

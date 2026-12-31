@@ -24,6 +24,7 @@ if command -v dotnet >/dev/null 2>&1 || [ -n "${DOTNET_ROOT:-}" -a -x "$DOTNET_R
     (cd CSharp/SimpleModulusPort && dotnet run --no-build -- ../../TestVectors/vectors.txt) \
         | tee Results/csharp-test.log
     python3 Reference/cross_language_check.py
+    python3 Reference/stream_check.py
 else
     echo "dotnet not found; skip C# / cross-language stage"
 fi
