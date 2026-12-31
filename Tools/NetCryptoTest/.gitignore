@@ -1,0 +1,8 @@
+# Build outputs excluded from the offline validation deliverable.
+# Results/*.log and TestVectors are tracked deliverables and stay committed.
+CSharp/SimpleModulusPort/bin/
+CSharp/SimpleModulusPort/obj/
+Cpp/SimpleModulusOracle/oracle
+*.dll
+*.pdb
+*.exe
