@@ -1,0 +1,41 @@
+NET-04 环境盘点（实际采集于本次验证环境）
+==========================================
+
+采集时间：2026-12-31 (UTC+8)
+验证主机：Linux 云主机（非用户 Windows PC）
+原始仓库：474443481/MU-0.97d-Full
+分支：    net04-pc-crypto-validation
+HEAD：    64ae86c Add copy-paste prompt for local AI execution
+仓库工作区：只读克隆，未修改任何游戏源码 / 客户端 / 服务端 / 数据库文件。
+
+[操作系统]
+- uname: Linux 6.6.95.bck.4-rc6-amd64 x86_64
+- distro: Ubuntu 22.04.5 LTS
+- 处理器架构: x86_64 (64-bit)
+
+[Git]
+- git version 2.34.1
+
+[C++ 工具链]
+- g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0
+- MSVC cl.exe: NOT FOUND
+- clang: NOT FOUND
+- GNU Make 4.3, cmake 3.22.1
+
+[.NET SDK]
+- dotnet SDK: NOT FOUND（本机无 dotnet 可执行文件，未安装）
+- 结论：C# 对照工程在本机无法编译运行；按任务约束不擅自安装 SDK，留待 Windows PC 上执行。
+
+[其他]
+- Python 3.12.11（仅用于独立参考模型与向量/密钥夹具生成，不参与游戏运行）
+
+[任务文档指定的 Windows 路径]
+- 任务原设计目录：D:\MU097_Unity\Tools\NetCryptoTest\
+- 本 Linux 环境无 D:\ 盘，对应隔离目录为：
+  <本工程根目录>/NetCryptoTest/
+- Windows PC 上首次执行前仍需在本机复核：Windows 版本、架构、cl.exe、dotnet SDK、
+  PowerShell 版本，并把结果追加到本文件。
+
+[缺失项与处置]
+- 缺失 .NET SDK：C# 源码已交付，编译/运行步骤标记 NOT RUN（见 parity-report.txt）。
+- 缺失 MSVC：C++ oracle 使用本机 g++ 11.4 编译通过；Windows 上可用 cl.exe 或保留 g++。

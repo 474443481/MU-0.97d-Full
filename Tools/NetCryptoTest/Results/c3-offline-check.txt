@@ -1,0 +1,43 @@
+NET-04 第五步：C3 外层封包离线核对（无网络、无联机）
+==========================================================
+核对对象（只读）：
+- wsclientinline.h 行 22-29：PBMSG_ENCRYPTED / PWMSG_ENCRYPTED 结构
+- wsclientinline.h 行 67-91：SendPacket 的 C3/C4 分支
+- wsctlc.cpp 行 239-246：接收端包长分支
+
+一、单 11 字节密文块的 C3 结构（与任务说明比对）
+------------------------------------------------
+Encrypt 对单个 8 字节块产出 11 字节密文。SendPacket C3 分支：
+  bc.Code  = 0xC3
+  bc.Size  = iLength = iSize + 2 = 11 + 2 = 13 = 0x0D
+  bc.byBuffer[0..10] = 11 字节密文
+
+外层字节序列：
+  偏移 0x00 = 0xC3
+  偏移 0x01 = 0x0D（13）
+  偏移 0x02..0x0C = 11 字节密文 payload
+=> 任务说明中的 “C3 0D（长度 = 11 + 2 = 13）、payload 恰好 11 字节、
+   接收端解密输入偏移为 2” 与源码 PBMSG_ENCRYPTED 布局一致。
+
+PBMSG_ENCRYPTED（wsclientinline.h 行 22-25）：
+  BYTE Code; BYTE Size; BYTE byBuffer[255];  // 头长 2 字节
+
+二、C4 对照分支（源码）
+----------------------
+PWMSG_ENCRYPTED：BYTE Code; BYTE SizeH; BYTE SizeL; BYTE byBuffer[1024]; 头长 3 字节。
+  wc.Code = 0xC4; SizeL = iLength % 256; SizeH = iLength / 256; iLength = iSize + 3。
+仅当 Encrypt 返回 iSize >= 256 才进入 C4 分支。
+
+三、接收端框架（源码可见部分）
+----------------------------
+wsctlc.cpp 行 239-246：
+  - 0xC1 / 0xC3：包长 = buf[1]（单字节长度）
+  - 0xC2 / 0xC4：包长 = buf[1] << 8 | buf[2]（两字节长度）
+解密输入偏移 = 头长（C3 为 2，C4 为 3），payload 紧随其后。
+
+四、源码与说明的差异 / 未观察项
+------------------------------
+- 客户端调用 g_SimpleModulusSC.Decrypt 的具体分支在本仓库源码树中未见完整实现
+  （接收处理模块未完整移植）；“解密输入偏移 2” 由 PBMSG_ENCRYPTED 结构和 C3 单字节
+  头长推导得到，**该解密调用点未在源码中直接观察到**，标记 NOT OBSERVED。
+- 本次离线核对未发出任何网络包；未读取真实密钥文件；不据此推断 C3/C4 联机协议兼容。
