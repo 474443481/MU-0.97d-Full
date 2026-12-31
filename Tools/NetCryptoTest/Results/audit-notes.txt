@@ -14,7 +14,8 @@ NET-04 补充源码核对记录（离线，无网络/无联机）
   0x93D27AB9 / 0x20DEA7BF）。
 - Enc1（CS）在场字段 mod、enc、xor；Dec2（SC）在场字段 mod、dec、xor。
 - 参考模型对两种合成 chunk 往返解码一致；错误 chunk id、错误大小、截断、
-  字段错位均被识别（KEYLOAD total=6 fails=0）。
+  字段错位均被识别；另覆盖无 chunk 头的 LoadKeyFromBuffer 内存缓冲变体
+  （仅 XOR / mod+enc+xor / mod+dec+xor，恒返回 FALSE）（KEYLOAD total=9 fails=0）。
 - 注意：本工程 oracle 通过 SetKeys 直接注入合成密钥，绕过了 LoadKey 文件解析；
   上述解析框架由独立参考模型复核，未在真实 Enc/Dec.dat 上运行。
 
@@ -30,7 +31,7 @@ NET-04 补充源码核对记录（离线，无网络/无联机）
  当前 DataSend 直发；服务端实际联机加密路径未在源码中观察到。
 - 结论：服务端加解密一致性离线不可验证，标记 NOT VERIFIED，不据此推断联机兼容。
 
-三、明文包组装引擎 XorData 层：反序实现已定位并离线复核（7/7）
+三、明文包组装引擎 XorData 层：反序实现已定位并离线复核（8/8）
 ------------------------------------------------------------
 - 发送侧（客户端 StreamPacketEngine.h）：Init 用 bXor=FALSE 写入类型/长度/
   包头指令；后续 AddData（`spe <<`、AddNullData）默认 bXor=TRUE，按
@@ -41,17 +42,51 @@ NET-04 补充源码核对记录（离线，无网络/无联机）
 - 调用顺序（giocp.cpp RecvDataParse）：先 g_SimpleModulusCS.Decrypt 解 SimpleModulus，
   再 spe.AddData / spe.ExtractPacket 还原链式 XOR，最后 ProtocolCore 分发。
 - 参考模型离线复核见 Reference/spe_xor_check.py、Results/spe-xor-check.log：
-  C1 单块、C1 跨块边界、C2、filter 下标回绕、非法类型拒收、长度不足拒收，
-  共 7/7 PASS；仅覆盖该 XOR 层往返，不代表联机兼容。
+  C1 单块、C1 跨块边界、C2、filter 下标回绕、非法类型拒收、长度不足拒收、
+  空字节体，共 8/8 PASS；仅覆盖该 XOR 层往返，不代表联机兼容。
 - 服务端→客户端方向（giocp.cpp 出站 ExSendBuf）只经 g_SimpleModulusSC.Encrypt，
   未叠加 SPE 链式 XOR；客户端源码树内也未见对应入站反序引擎。
+- 端到端分层往返（integration_check.py）按上述顺序串起 SPE 正向链 → 串行号 →
+  SimpleModulus 加密 → C3/C4 封包 → 解密 → 重建 C1/C2 → SPE 反向链，4/4 PASS，
+  仅为离线合成夹具上的层间衔接核对，不代表联机兼容。
 - C2 长度字节序（源码既有记录，未在本工程内修复）：客户端 End() 以 WORD
   小端直写；服务端 ExtractPacket 按高/低字节读取。giocp.cpp:514-523 注释
   明确记录该 C2 头按低/高构建、ExtractPacket 按高/低解析，小于 256 字节时
   返回 2（incomplete）会断连，源码“按二进制原样保留”。该字节序的线上兼容
   NOT VERIFIED，封包框架用例（framing_check.py）不依赖此层。
 
-四、边界
+四、四文件配对（源码调用点实测，未读取文件内容）
+------------------------------------------------
+- 客户端 Winmain.cpp:1591-1592：
+  g_SimpleModulusCS.LoadEncryptionKey("Data\\Enc1.dat")（出站加密）
+  g_SimpleModulusSC.LoadDecryptionKey("Data\\Dec2.dat")（入站解密）
+- 服务端 Gamemain.cpp:1158-1162：
+  g_SimpleModulusCS.LoadDecryptionKey("Dec1.dat")（入站解密）
+  g_SimpleModulusSC.LoadEncryptionKey("Enc2.dat")（出站加密）
+- 配对关系：Enc1 ↔ Dec1 为客户端→服务端方向的加密/解密对；
+  Enc2 ↔ Dec2 为服务端→客户端方向的加密/解密对。
+- LoadEncryptionKey chunk：mod+enc+xor；LoadDecryptionKey chunk：mod+dec+xor；
+  两者 chunk id 均为 CHUNKID_ONEKEY=0x1112。LoadAllKey/SaveAllKey/
+  SaveEncryptionKey/SaveDecryptionKey/SaveKey 在客户端二进制中不存在（仅头文件声明）。
+- 服务端 SimpleModulus.h 顶部保留一段被注释的旧变体参数（8→32 块宽、4→16 密钥、
+  11→38 密文块），当前生效宏仍为 8/4/11。
+
+五、串行号规则（NSerialCheck，NSerialCheck.cpp）
+------------------------------------------------
+- 服务端入站：m_serial 初值 255；InCheck(serial) 仅当 serial == (prev+1) mod 256
+  时接受并更新 prev，否则拒绝（protocol.cpp:201 拒绝后 CloseClient）。
+- 服务端出站：GetSendSerial 返回当前 m_SendSeiral 后自增（初值 0）。
+- 客户端：g_byPacketSerialSend++ 出站自增；g_byPacketSerialRecv 不一致时仅把
+  bEncrypted 置 FALSE，并不断连（与服务端拒绝即断开不同）。
+- 参考模型 SerialCheck 复刻上述顺序号规则（framing_check.py，F-SERIAL-SEQ/SKIP/SEND）。
+
+六、已排查但不在本工程范围的密码
+----------------------------------
+- MapFileDecrypt.h：地图/地形/BMD 文件的逐字节链式解密（16 字节内嵌密钥
+  D1 73 52 F6 ... E7 A2，起始链 0x5E，逐字节 +0x3D 链），作用于本地资源文件，
+  与网络封包的 SimpleModulus / SPE 无关；本工程不对其建模或校验。
+
+七、边界
 --------
 - 未读取、复制、上传 Enc1.dat/Dec1.dat/Enc2.dat/Dec2.dat；未启动客户端/服务端，
   未发出任何网络包。

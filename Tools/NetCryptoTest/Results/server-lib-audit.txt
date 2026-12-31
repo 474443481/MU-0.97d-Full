@@ -42,8 +42,23 @@
   EncryptBlock（4 WORD 模乘、取余、AddBits/Shift 编码）一致。
 - 该结构观察只证明“同构的模乘取余循环存在”，不证明每一位运算、
   校验和覆盖、尾块长度处理与客户端逐位相同。
+- DecryptBlock（符号 ?DecryptBlock@CSimpleModulus@@IAEHPAX0@Z）反汇编结构：
+  先 16 bit + 2 bit 逐字段解包（AddBits 两次/条目）；随后反链循环
+  （xor XORKey、and 0xFFFF 取下一项低 16 位）；随后解密模乘循环
+  imul(解密密钥, 环值) + divl(模)，再异或 XORKey 与前一项低 16 位；
+  尾部 16 bit 解出长度/校验字段，checksum 初值 0xF8 对 8 字节异或，
+  存储校验和不一致时返回 0xFFFFFFFF（-1）。结构与客户端 DecryptBlock
+  （0x00537A50）同构；仍不构成逐位行为一致性证明。
 
-五、离线闭环限制（NOT VERIFIED / NOT RUN，禁止表述为已通过）
+五、.data 静态常量核对（objdump -s -j .data）
+-------------------------------------------
+.lib .data 段 16 字节（小端 DWORD）：
+  0x3F08A79B  0xE25CC287  0x93D27AB9  0x20DEA7BF
+与客户端 SimpleModulus.cpp s_dwSaveLoadXOR 四个 DWORD 逐字节一致
+（LoadKey/SaveKey 的 DWORD 反混淆表两端相同）。该常量匹配为静态核对，
+不构成函数体行为一致性证明。
+
+六、离线闭环限制（NOT VERIFIED / NOT RUN，禁止表述为已通过）
 ----------------------------------------------------------
 1. 服务端函数体不在源码树（仅 .lib 机器码 + .h 声明），无法与客户端
    .cpp 逐行对照；算法行为一致性离线不可验证 → NOT VERIFIED。
