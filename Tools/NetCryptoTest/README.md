@@ -23,6 +23,7 @@ NetCryptoTest/
     reference_openmu.py          独立参考模型（字节管线，参照 OpenMU 公开实现）
     compare_cipher.py            C++ vs 参考模型 11 字节密文逐字节比对
     cross_language_check.py      三方密文比对 + C++↔C# 双向解密交换
+    stream_check.py              多块分片帧比对（C++/C#/参考模型，含尾块）
   Results/
     environment.txt              环境盘点（实际采集）
     cpp-test.log                C++ oracle 运行日志（13/13）
@@ -31,6 +32,7 @@ NetCryptoTest/
     csharp-test.log             C# 端口运行日志（13/13）
     csharp-parity-compare.log   C# / C++ / Python 三方密文比对
     cross-language-decrypt.log  C++↔C# 双向解密交换日志（12/12）
+    stream-check.log            多块分片帧比对日志（3/3 MATCH）
     parity-report.txt           比对报告（已验证 / 未验证）
     send-path-risk.txt          发送路径未初始化缓冲风险分析
     c3-offline-check.txt        C3/C4 外层封包离线核对
@@ -46,13 +48,15 @@ bash scripts/run_linux.sh
 ```
 
 流水线：生成夹具 → g++ 编译 oracle → 运行 oracle → 运行参考模型并逐字节比对
-→ 编译运行 C# 端口 → 三方密文比对 + C++↔C# 双向解密交换。
-当前结果：C++ 13/13、C# 13/13；三方密文 12/12 MATCH；C++↔C# 双向解密 12/12。
+→ 编译运行 C# 端口 → 三方密文比对 + C++↔C# 双向解密交换 → 多块分片帧比对。
+当前结果：C++ 13/13、C# 13/13；三方密文 12/12 MATCH；C++↔C# 双向解密 12/12；
+多块分片帧 3/3 MATCH（含两块整块与 4/1 字节尾块）。
 
 ## 已完成项
 
 - C++ oracle 编译运行、损坏块拒绝；C# 端口在 .NET SDK 8.0.428 下编译运行。
 - 跨语言双向解密：C++ 密文送 C#、C# 密文送 C++，均还原明文与有效长度。
+- 多块分片帧（外层块循环）：两块整块、4/1 字节尾块共 3 帧，三引擎密文逐字节一致。
 - 未验证项仅为真实发送路径与联机协议兼容性（见 parity-report.txt）。
 
 ## 边界声明
