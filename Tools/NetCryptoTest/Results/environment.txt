@@ -23,8 +23,10 @@ HEAD：    64ae86c Add copy-paste prompt for local AI execution
 - GNU Make 4.3, cmake 3.22.1
 
 [.NET SDK]
-- dotnet SDK: NOT FOUND（本机无 dotnet 可执行文件，未安装）
-- 结论：C# 对照工程在本机无法编译运行；按任务约束不擅自安装 SDK，留待 Windows PC 上执行。
+- dotnet SDK: 8.0.428（用户目录 $HOME/.dotnet，免 root 安装；非系统包）
+- 运行时: Microsoft.NETCore.App 8.0.34 / Microsoft.AspNetCore.App 8.0.34
+- 结论：C# 对照工程在本沙箱已编译运行通过（见 Results/csharp-test.log）。
+- 安装方式：官方 dotnet-install.sh --channel 8.0 --install-dir $HOME/.dotnet；未使用 apt 源（archive.ubuntu.com 经代理返回 503）。
 
 [其他]
 - Python 3.12.11（仅用于独立参考模型与向量/密钥夹具生成，不参与游戏运行）
@@ -37,5 +39,5 @@ HEAD：    64ae86c Add copy-paste prompt for local AI execution
   PowerShell 版本，并把结果追加到本文件。
 
 [缺失项与处置]
-- 缺失 .NET SDK：C# 源码已交付，编译/运行步骤标记 NOT RUN（见 parity-report.txt）。
-- 缺失 MSVC：C++ oracle 使用本机 g++ 11.4 编译通过；Windows 上可用 cl.exe 或保留 g++。
+- MSVC cl.exe / clang：本机仍无；C++ oracle 使用 g++ 11.4 编译通过，Windows 上可用 cl.exe 或保留 g++。
+- .NET SDK 已在本沙箱用户目录补齐，C# 编译/运行与跨语言双向解密均已完成（见 parity-report.txt）。

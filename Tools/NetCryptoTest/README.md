@@ -12,7 +12,7 @@ NetCryptoTest/
     SimpleModulusOracle.h/.cpp   算法主体（仅类型/加载方式适配，算法体逐行对照）
     main.cpp                     向量驱动：加解密、比对、损坏块拒绝
     synthetic_keys.h             生成的合成密钥（勿手改）
-  CSharp/SimpleModulusPort/  C# 对照工程（本机缺 dotnet，未编译）
+  CSharp/SimpleModulusPort/  C# 对照工程（.NET SDK 8.x 编译运行）
     SimpleModulusPort.csproj
     Program.cs
   TestVectors/
@@ -22,32 +22,37 @@ NetCryptoTest/
     gen_fixture.py               生成合成密钥与向量夹具
     reference_openmu.py          独立参考模型（字节管线，参照 OpenMU 公开实现）
     compare_cipher.py            C++ vs 参考模型 11 字节密文逐字节比对
+    cross_language_check.py      三方密文比对 + C++↔C# 双向解密交换
   Results/
     environment.txt              环境盘点（实际采集）
-    cpp-test.log                 C++ oracle 运行日志
-    python-parity.log            参考模型运行日志
-    parity-compare.log           逐字节比对日志
-    parity-report.txt            比对报告（已验证 / 未验证）
-    send-path-risk.txt           发送路径未初始化缓冲风险分析
-    c3-offline-check.txt         C3/C4 外层封包离线核对
-  scripts/run_linux.sh          本机一键流水线
+    cpp-test.log                C++ oracle 运行日志（13/13）
+    python-parity.log           参考模型运行日志
+    parity-compare.log          C++ vs 参考模型比对日志
+    csharp-test.log             C# 端口运行日志（13/13）
+    csharp-parity-compare.log   C# / C++ / Python 三方密文比对
+    cross-language-decrypt.log  C++↔C# 双向解密交换日志（12/12）
+    parity-report.txt           比对报告（已验证 / 未验证）
+    send-path-risk.txt          发送路径未初始化缓冲风险分析
+    c3-offline-check.txt        C3/C4 外层封包离线核对
+  scripts/run_linux.sh          本机一键流水线（C++ + Python；C# 步骤见下）
 ```
 
-## 本机复现（Linux 已验证）
+## 本机复现（Linux 沙箱已验证）
 
 ```bash
-bash scripts/run_linux.sh
+bash scripts/run_linux.sh          # C++ oracle + Python 参考模型 + 比对
+# C# 端口（需 .NET SDK 8.x）：
+cd CSharp/SimpleModulusPort && dotnet run -- ../../TestVectors/vectors.txt
 ```
 
 流水线：生成夹具 → g++ 编译 oracle → 运行 oracle → 运行参考模型 → 逐字节比对。
-当前结果：12 个向量 C++ 与参考模型密文全部 MATCH，损坏块被校验拒绝。
+当前结果：C++ 13/13、C# 13/13；三方密文 12/12 MATCH；C++↔C# 双向解密 12/12。
 
-## Windows PC 上待执行（NOT RUN）
+## 已完成项
 
-1. 复核 Windows 版本、cl.exe、dotnet SDK、PowerShell，回填 Results/environment.txt。
-2. 编译运行 C#：`cd CSharp/SimpleModulusPort && dotnet run -- ../../TestVectors/vectors.txt`，
-   输出保存为 Results/csharp-test.log。
-3. 追加跨语言双向解密：C# 密文对照 cpp-test.log；C#→C++、C++→C# 各跑一轮。
+- C++ oracle 编译运行、损坏块拒绝；C# 端口在 .NET SDK 8.0.428 下编译运行。
+- 跨语言双向解密：C++ 密文送 C#、C# 密文送 C++，均还原明文与有效长度。
+- 未验证项仅为真实发送路径与联机协议兼容性（见 parity-report.txt）。
 
 ## 边界声明
 
