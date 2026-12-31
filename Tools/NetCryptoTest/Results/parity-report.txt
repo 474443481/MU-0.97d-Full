@@ -60,6 +60,12 @@ NET-04 算法层比对报告（parity-report）
    C4 边界 body=192/24 块=264、串行号不匹配标记、密文损坏拒收；见 framing-check.log，
    FRAMING total=6 fails=0）
 
+10. LoadKey 密钥文件 chunk 解析框架比对（参考模型，离线合成夹具）
+   python3 Reference/keyload_check.py
+   退出码：0（Enc1/Dec2 两种字段组合往返解码一致；错误 chunk id、错误大小、截断、
+   字段错位均被识别；见 keyload-check.log，KEYLOAD total=6 fails=0）
+   补充源码核对见 Results/audit-notes.txt。
+
 三、固定向量结果（C++ oracle）
 -----------------------------
 向量        明文(HEX)                          有效长度  状态
@@ -123,10 +129,12 @@ V1-CORRUPT 翻转密文第 6 字节，解密返回 -1         -        CHECKSUM-
 - 跨语言双向解密（C++↔C#）：两个方向各 12/12 还原明文与长度；三方密文逐字节一致。
 - 多块分片帧（外层块循环）：两块整块、4/1 字节尾块共 3 帧，C++/C#/参考模型密文逐字节一致，往返解密还原长度（stream-check.log，3/3 MATCH）。
 - C3/C4 封包框架：发送侧头码/串行号偏移/分支/大小字段，接收侧解密偏移/串行号核对/重建 C1/C2，共 6 用例通过（framing-check.log，6/6 PASS）；C3↔C4 分支边界 body=184（23 块/253）走 C3、body=192（24 块/264）走 C4。
+- LoadKey chunk 解析框架：Enc1/Dec2 字段组合往返解码一致，错误 id/大小/截断/字段错位被识别（keyload-check.log，6/6 PASS）。
 
 未验证（禁止表述为已通过）：
 - 真实发送路径（SendPacket 未初始化缓冲，见 send-path-risk.txt）。
 - 真实 C3/C4 联机协议兼容性；未启动客户端/服务端，未发网络包。
+- 服务端 SimpleModulus 函数体在预编译 .lib 内，源码树不可逐行对照；明文组装引擎 XorData 层的接收反序未观察到（audit-notes.txt）。
 
 八、后续建议（真机/受控构建）
 ---------------------------------
