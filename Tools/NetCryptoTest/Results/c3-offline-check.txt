@@ -2,8 +2,8 @@ NET-04 第五步：C3 外层封包离线核对（无网络、无联机）
 ==========================================================
 核对对象（只读）：
 - wsclientinline.h 行 22-29：PBMSG_ENCRYPTED / PWMSG_ENCRYPTED 结构
-- wsclientinline.h 行 67-91：SendPacket 的 C3/C4 分支
-- wsctlc.cpp 行 239-246：接收端包长分支
+- wsclientinline.h 行 43-92：SendPacket 的 C3/C4 分支（发送侧）
+- WSclient.cpp 行 6112-6162：ProtocolRecvDispatch 的 C3/C4 解密分支（接收侧，本轮已定位）
 
 一、单 11 字节密文块的 C3 结构（与任务说明比对）
 ------------------------------------------------
@@ -27,17 +27,27 @@ PBMSG_ENCRYPTED（wsclientinline.h 行 22-25）：
 PWMSG_ENCRYPTED：BYTE Code; BYTE SizeH; BYTE SizeL; BYTE byBuffer[1024]; 头长 3 字节。
   wc.Code = 0xC4; SizeL = iLength % 256; SizeH = iLength / 256; iLength = iSize + 3。
 仅当 Encrypt 返回 iSize >= 256 才进入 C4 分支。
+边界（本轮 framing_check.py 复核）：23 块 ×11 = 253（C3）；24 块 ×11 = 264（C4）。
 
-三、接收端框架（源码可见部分）
-----------------------------
-wsctlc.cpp 行 239-246：
-  - 0xC1 / 0xC3：包长 = buf[1]（单字节长度）
-  - 0xC2 / 0xC4：包长 = buf[1] << 8 | buf[2]（两字节长度）
-解密输入偏移 = 头长（C3 为 2，C4 为 3），payload 紧随其后。
+三、接收端框架（源码已直接观察到，WSclient.cpp 行 6112-6162）
+------------------------------------------------------------
+C3（行 6115-6118）：
+  Size   = ReceiveBuffer[1]
+  iSize  = g_SimpleModulusSC.Decrypt(byDec + 2, ReceiveBuffer + 2, Size - 2)
+C4（行 6120-6123）：
+  Size   = (ReceiveBuffer[1] << 8) + ReceiveBuffer[2]
+  iSize  = g_SimpleModulusSC.Decrypt(byDec + 2, ReceiveBuffer + 3, Size - 3)
+解密输出起点 byDec+2；串行号在 byDec[2]，包头指令在 byDec[3]。
+解密失败（iSize < 0）：SendHackingChecked(0x06,0x00)，串行号自增后 continue。
+串行号核对：g_byPacketSerialRecv != byDec[2] 时以帧内串行号为准并重置。
+重建分发缓冲：
+  C3：byDec[1]=0xC1、byDec[2]=iSize、HeadCode=byDec[3]，ReceiveBuffer=&byDec[1]
+  C4：byDec[0]=0xC2、byDec[1]=iSize/256、byDec[2]=iSize%256、HeadCode=byDec[3]，
+       ReceiveBuffer=&byDec[0]
 
 四、源码与说明的差异 / 未观察项
 ------------------------------
-- 客户端调用 g_SimpleModulusSC.Decrypt 的具体分支在本仓库源码树中未见完整实现
-  （接收处理模块未完整移植）；“解密输入偏移 2” 由 PBMSG_ENCRYPTED 结构和 C3 单字节
-  头长推导得到，**该解密调用点未在源码中直接观察到**，标记 NOT OBSERVED。
-- 本次离线核对未发出任何网络包；未读取真实密钥文件；不据此推断 C3/C4 联机协议兼容。
+- 接收侧 Decrypt 调用点本轮已在 WSclient.cpp 直接观察到（见上），由 NOT OBSERVED 改为
+  OBSERVED；解密偏移 C3=2、C4=3 与结构体头长一致。
+- 仅核对了封包框架与调用点；未读取/复制/上传真实 Enc1.dat/Dec1.dat/Enc2.dat/Dec2.dat，
+  未启动客户端/服务端，未发出任何网络包；不据此推断 C3/C4 联机协议兼容性。

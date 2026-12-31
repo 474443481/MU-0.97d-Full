@@ -28,3 +28,6 @@ if command -v dotnet >/dev/null 2>&1 || [ -n "${DOTNET_ROOT:-}" -a -x "$DOTNET_R
 else
     echo "dotnet not found; skip C# / cross-language stage"
 fi
+
+echo "[6/6] packet framing check (reference model: C3/C4 envelope, serial, size)"
+python3 Reference/framing_check.py | tee Results/framing-check.log
