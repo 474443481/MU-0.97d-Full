@@ -66,6 +66,17 @@ NET-04 算法层比对报告（parity-report）
    字段错位均被识别；见 keyload-check.log，KEYLOAD total=6 fails=0）
    补充源码核对见 Results/audit-notes.txt。
 
+11. SPE 链式 XOR 组装/反解框架比对（参考模型，离线合成夹具）
+   python3 Reference/spe_xor_check.py
+   退出码：0（客户端 StreamPacketEngine 正向链 ↔ 服务端 Spe.ExtractPacket 反向链；
+   C1 单块、跨块边界、C2、filter 下标回绕、非法类型拒收、长度不足拒收，共 7 用例；
+   见 spe-xor-check.log，SPE-XOR total=7 fails=0）。
+
+12. 服务端 SimpleModulus.lib 静态审计（只读，未链接/未运行）
+   格式 pe-i386 COFF；符号集合与头文件一一对应；EncryptBlock 为真实模乘取余循环
+   机器码；行为一致性 NOT VERIFIED，Linux x86_64 沙箱无法链接 i386 PE 库（NOT RUN）。
+   详见 Results/server-lib-audit.txt。
+
 三、固定向量结果（C++ oracle）
 -----------------------------
 向量        明文(HEX)                          有效长度  状态
@@ -114,7 +125,7 @@ V1-CORRUPT 翻转密文第 6 字节，解密返回 -1         -        CHECKSUM-
 ------------------------
 1. XOR 密钥位宽：夹具 XOR 密钥取 16 位（0x1234/BCEF/55AA/0FF0）。调试阶段观察到：
    打包仅保留 18 bit，若 XOR 密钥高 16 位非零，回绕后高位无法还原，该移植件无法自洽。
-   公开资料同样指出真实密钥“基本只用 16 位”。联机密钥行为需在真机上用真实夹具复核。
+   公开资料同样指出真实密钥"基本只用 16 位"。联机密钥行为需在真机上用真实夹具复核。
 2. 校验和覆盖范围：仓库源码对完整 8 字节异或；OpenMU 上游参考实现只覆盖有效长度字节。
    本夹具按仓库源码语义实现，两者在尾块上结论可能不同，记录为源码差异。
 3. 解密链路：仓库 DecryptBlock 链路反序还原与 OpenMU 参考实现一致。
@@ -130,11 +141,14 @@ V1-CORRUPT 翻转密文第 6 字节，解密返回 -1         -        CHECKSUM-
 - 多块分片帧（外层块循环）：两块整块、4/1 字节尾块共 3 帧，C++/C#/参考模型密文逐字节一致，往返解密还原长度（stream-check.log，3/3 MATCH）。
 - C3/C4 封包框架：发送侧头码/串行号偏移/分支/大小字段，接收侧解密偏移/串行号核对/重建 C1/C2，共 6 用例通过（framing-check.log，6/6 PASS）；C3↔C4 分支边界 body=184（23 块/253）走 C3、body=192（24 块/264）走 C4。
 - LoadKey chunk 解析框架：Enc1/Dec2 字段组合往返解码一致，错误 id/大小/截断/字段错位被识别（keyload-check.log，6/6 PASS）。
+- SPE 链式 XOR 层：客户端正向链 ↔ 服务端 ExtractPacket 反向链往返还原一致，filter 两端逐字节相同（spe-xor-check.log，7/7 PASS）；仅覆盖该 XOR 层往返。
 
 未验证（禁止表述为已通过）：
 - 真实发送路径（SendPacket 未初始化缓冲，见 send-path-risk.txt）。
 - 真实 C3/C4 联机协议兼容性；未启动客户端/服务端，未发网络包。
-- 服务端 SimpleModulus 函数体在预编译 .lib 内，源码树不可逐行对照；明文组装引擎 XorData 层的接收反序未观察到（audit-notes.txt）。
+- 服务端 SimpleModulus 函数体在预编译 .lib 内，源码树不可逐行对照，运行行为一致性 NOT VERIFIED、沙箱 NOT RUN（server-lib-audit.txt）。
+- C2 长度字节序为源码既有记录（客户端小端写入 / 服务端高字节在前解析，giocp.cpp 有注释保留）；线上兼容 NOT VERIFIED。
+- 服务端→客户端方向未叠加 SPE 链式 XOR；客户端源码树内未见对应入站反序引擎（audit-notes.txt 第三节）。
 
 八、后续建议（真机/受控构建）
 ---------------------------------

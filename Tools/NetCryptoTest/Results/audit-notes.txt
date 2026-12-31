@@ -21,22 +21,35 @@ NET-04 补充源码核对记录（离线，无网络/无联机）
 二、服务端 SimpleModulus 主体：NOT VERIFIED
 -------------------------------------------
 - 服务端仅随仓库提供 SimpleModulus.h（类声明，块宽 8/4/11 与客户端一致）和
-  预编译 SimpleModulus.lib；Encrypt/Decrypt/EncryptBlock/DecryptBlock 函数体
-  不在本源码树内，无法与客户端 .cpp 逐行对照。
+  预编译 SimpleModulus.lib（pe-i386 COFF，10206 字节）；Encrypt/Decrypt/
+  EncryptBlock/DecryptBlock 函数体不在本源码树内，无法与客户端 .cpp 逐行对照。
+- 静态符号/格式/反汇编结构观察见 Results/server-lib-audit.txt：符号集合与
+  头文件一一对应，EncryptBlock 为真实模乘取余循环机器码；行为一致性仍
+  NOT VERIFIED，本沙箱（Linux x86_64）无法链接 i386 PE 库做运行对照（NOT RUN）。
 - ProtocolAttack.cpp 中服务端 g_SimpleModulusSC.Encrypt 调用段已被注释，
-  当前 DataSend 直发；服务端实际联机加密路径未在源码中观察到。
+ 当前 DataSend 直发；服务端实际联机加密路径未在源码中观察到。
 - 结论：服务端加解密一致性离线不可验证，标记 NOT VERIFIED，不据此推断联机兼容。
 
-三、明文包组装引擎 XorData 层：接收反序未观察到
-----------------------------------------------
-- CStreamPacketEngine.Init 用 bXor=FALSE 写入类型/长度/包头指令；后续
-  AddData（`spe <<`、AddNullData）默认 bXor=TRUE，按
-  buf[i] ^= buf[i-1] ^ filter[i%32] 做链式 32 字节 XOR 过滤。
-- 本源码树的接收分发（WSclient.cpp ProtocolRecvDispatch）在 SimpleModulus
-  解密后直接按 HeadCode 分发，未观察到对应的 XorData 反序步骤；该层的接收
-  反序实现不在此仓库移植范围内，标记 NOT OBSERVED。
-- 本工程封包框架用例（framing_check.py）在明文侧按源码语义直接组装，未复刻
-  该链式 XOR 过滤；如需覆盖该层，需先在接收侧定位反序实现。
+三、明文包组装引擎 XorData 层：反序实现已定位并离线复核（7/7）
+------------------------------------------------------------
+- 发送侧（客户端 StreamPacketEngine.h）：Init 用 bXor=FALSE 写入类型/长度/
+  包头指令；后续 AddData（`spe <<`、AddNullData）默认 bXor=TRUE，按
+  buf[i] ^= buf[i-1] ^ filter[i%32] 做链式 32 字节 XOR 过滤，正向链。
+- 接收反序实现位于服务端 Spe.h：CStreamPacketEngine_Server.ExtractPacket，
+  调用 XorData(size-1, header_end-1, -1) 反向链还原；32 字节 filter 与
+  客户端引擎逐字节相同（X-FILTER-MATCH 用例）。
+- 调用顺序（giocp.cpp RecvDataParse）：先 g_SimpleModulusCS.Decrypt 解 SimpleModulus，
+  再 spe.AddData / spe.ExtractPacket 还原链式 XOR，最后 ProtocolCore 分发。
+- 参考模型离线复核见 Reference/spe_xor_check.py、Results/spe-xor-check.log：
+  C1 单块、C1 跨块边界、C2、filter 下标回绕、非法类型拒收、长度不足拒收，
+  共 7/7 PASS；仅覆盖该 XOR 层往返，不代表联机兼容。
+- 服务端→客户端方向（giocp.cpp 出站 ExSendBuf）只经 g_SimpleModulusSC.Encrypt，
+  未叠加 SPE 链式 XOR；客户端源码树内也未见对应入站反序引擎。
+- C2 长度字节序（源码既有记录，未在本工程内修复）：客户端 End() 以 WORD
+  小端直写；服务端 ExtractPacket 按高/低字节读取。giocp.cpp:514-523 注释
+  明确记录该 C2 头按低/高构建、ExtractPacket 按高/低解析，小于 256 字节时
+  返回 2（incomplete）会断连，源码“按二进制原样保留”。该字节序的线上兼容
+  NOT VERIFIED，封包框架用例（framing_check.py）不依赖此层。
 
 四、边界
 --------
