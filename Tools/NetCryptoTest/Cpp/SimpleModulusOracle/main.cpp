@@ -3,6 +3,7 @@
 //
 // Usage: SimpleModulusOracle [vectors.txt]
 //        SimpleModulusOracle --decrypt <11-byte ciphertext hex>
+//        SimpleModulusOracle --stream <8-aligned plaintext hex> <valid len>
 // Output: one RESULT line per vector, then a SUMMARY line.
 
 #include "SimpleModulusOracle.h"
@@ -51,6 +52,30 @@ int main(int argc, char** argv)
         { printf("FATAL dec[%d] is not modular inverse\n", i); return 2; }
     }
     printf("KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK\n");
+
+    // Multi-block stream mode: encrypt an 8-aligned buffer, decrypt it back, round-trip.
+    if (argc >= 4 && std::string(argv[1]) == "--stream")
+    {
+        const char* hx = argv[2];
+        int validLen = std::atoi(argv[3]);
+        int n = static_cast<int>(std::strlen(hx) / 2);
+        BYTE src[64];  memset(src, 0, sizeof(src));
+        BYTE ct[64];   memset(ct, 0, sizeof(ct));
+        BYTE pt[64];   memset(pt, 0, sizeof(pt));
+        for (int i = 0; i < n; ++i)
+        {
+            unsigned int b; sscanf(hx + 2 * i, "%02X", &b); src[i] = (BYTE)b;
+        }
+        int encSize = oracle.Encrypt(ct, src, validLen);
+        int decLen = oracle.Decrypt(pt, ct, encSize);
+        bool ok = (decLen == validLen) && (memcmp(pt, src, n) == 0);
+        printf("STREAM plain=%s len=%d cipher=", hx, validLen);
+        for (int i = 0; i < encSize; ++i) printf("%02X", ct[i]);
+        printf(" dec=");
+        for (int i = 0; i < n; ++i) printf("%02X", pt[i]);
+        printf(" declen=%d status=%s\n", decLen, ok ? "PASS" : "FAIL");
+        return ok ? 0 : 1;
+    }
 
     // Cross-language mode: decrypt an externally supplied 11-byte ciphertext hex.
     if (argc >= 3 && std::string(argv[1]) == "--decrypt")
