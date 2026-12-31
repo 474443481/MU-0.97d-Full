@@ -1,0 +1,43 @@
+=== c2-byteorder-probe ===
+cmd: python Reference/c2_byteorder_probe.py
+C2-BYTEORDER-PROBE: models the source formulas, no binary, no capture
+
+path                           source                   kind   order 
+client send C4 (encrypted)     wsclientinline.h:84-89   write  BE    
+client send C2 (plain)         StreamPacketEngine.h:68  write  LE    
+client split C2/C4             wsctlc.cpp:245           read   BE    
+client dispatch C2             WSclient.cpp:6110        read   BE    
+client C4->C2 rebuild          WSclient.cpp:6156-6158   write  BE    
+server split C2/C4             giocp.cpp:443-444        read   BE    
+server SPE ExtractPacket       Spe.h:80                 read   BE    
+server send C4                 giocp.cpp:656-657        write  BE    
+server C4->C2 rebuild          giocp.cpp:521-523        write  LE    
+
+writers: 5 total, 3 BE, 2 LE   readers: 4 total, 4 BE, 0 LE
+
+claim 1: BE writer -> BE reader round-trips
+  len=0x0031 wire=0031 read_back=0x0031 OK
+  len=0x0102 wire=0102 read_back=0x0102 OK
+  len=0x00FF wire=00FF read_back=0x00FF OK
+  len=0x1234 wire=1234 read_back=0x1234 OK
+  len=0xFFFF wire=FFFF read_back=0xFFFF OK
+
+claim 2: the LE writer (StreamPacketEngine End, C2 branch) breaks against BE readers
+  len=0x0031 wire=3100 -> client split C2/C4           reads 0x3100 WRONG (would mis-size / drop)
+  len=0x0031 wire=3100 -> client dispatch C2           reads 0x3100 WRONG (would mis-size / drop)
+  len=0x0031 wire=3100 -> server split C2/C4           reads 0x3100 WRONG (would mis-size / drop)
+  len=0x0031 wire=3100 -> server SPE ExtractPacket     reads 0x3100 WRONG (would mis-size / drop)
+
+claim 3: server C4->C2 rebuild writes LE, the next line reads BE
+  body=46   wSize=0x0031 wire=3100 ExtractPacket sees 0x3100 (12544) returns 2, drops connection
+  body=100  wSize=0x0067 wire=6700 ExtractPacket sees 0x6700 (26368) returns 2, drops connection
+  body=255  wSize=0x0102 wire=0201 ExtractPacket sees 0x0201 (513  ) mismatch
+  body=256  wSize=0x0103 wire=0301 ExtractPacket sees 0x0301 (769  ) mismatch
+  body=300  wSize=0x012F wire=2F01 ExtractPacket sees 0x2F01 (12033) mismatch
+
+C2-BYTEORDER-PROBE: RESULT=PASS
+C2-BYTEORDER-PROBE: wire convention = BIG-ENDIAN, 8 of 9 paths agree;
+C2-BYTEORDER-PROBE: the 2 LE writers are (a) dead code, (b) a live
+C2-BYTEORDER-PROBE: server defect the source comment already admits.
+C2-BYTEORDER-PROBE: still NOT VERIFIED by capture; no server was run.
+EXIT_PROBE=0

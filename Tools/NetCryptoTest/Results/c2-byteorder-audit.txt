@@ -1,0 +1,209 @@
+C2/C4 LENGTH BYTE-ORDER AUDIT — 0.97d, both sides, static evidence
+===================================================================
+Scope: read-only source audit of the C2/C4 two-byte length field.
+No server started, no capture taken, no packet sent, no key file touched.
+
+Question being answered
+-----------------------
+The offline test scripts (spe_xor_check.py, framing_check.py,
+integration_check.py) build C2 frames with the size field in BIG-endian and
+carry the note:
+
+    "C2 size endianness kept server-parser BE; wire LE/BE compatibility NOT VERIFIED"
+
+That note was a guess forced by the server parser. This audit replaces the
+guess with line-level evidence. The answer turned out to be determinate.
+
+
+Conclusion (short)
+------------------
+The 0.97d wire convention for the two-byte length IS big-endian, and it is
+consistent on three of the four code paths that touch it:
+
+    client -> server   BE      (client encrypt path, named fields)
+    client <- server   BE      (client receive parser)
+    server self        BE      except ONE rebuild path
+
+There are exactly two places in the tree that write little-endian, and they are
+not the same kind of problem:
+
+  1. CStreamPacketEngine::End(), C2 branch  -> LE, but DEAD CODE (0 call sites)
+  2. giocp C4->C2 rebuild                   -> LE, LIVE BUG, already acknowledged
+                                              in the source's own comment
+
+So the scripts' BE choice is correct, and it is correct for a reason that can be
+cited, not assumed. The earlier "NOT VERIFIED" note can be narrowed: the wire
+order is now established statically; what remains unverified is only whether a
+real client ever exercises C2/C4 on the network at all.
+
+
+1. Evidence table
+-----------------
+  1.1 client send, encrypted C4       -> BIG-ENDIAN     CORRECT
+      Source\Client\Main\src\Net\wsclientinline.h:25-31, 84-89
+        typedef struct { BYTE Code; BYTE SizeH; BYTE SizeL; BYTE byBuffer[...]; }
+                                                          PWMSG_ENCRYPTED;
+        wc.Code  = 0xC4;
+        wc.SizeL = iLength % 256;     // low  half into field SizeL (offset 2)
+        wc.SizeH = iLength / 256;     // high half into field SizeH (offset 1)
+      The assignment is by FIELD NAME, so the struct layout decides the wire:
+      offset 1 = SizeH = high byte, offset 2 = SizeL = low byte. Wire = [hi][lo].
+
+  1.2 client send, unencrypted C2    -> LITTLE-ENDIAN  DEAD CODE
+      Source\Client\Main\src\Net\StreamPacketEngine.h:59-72
+        case 0xC2:
+            // 0x004019F3: `mov cx,[m_wSize]` / `mov word [buf+1],cx` - no byte swap.
+            memcpy(&m_byBuffer[1], &m_wSize, 2);
+      A raw WORD copy on x86 stores low byte first. This is the only LE writer.
+      Reachability: CStreamPacketEngine::Init() appears 71 times in the client
+      source and every one of them passes 0xC1. Grep for Init(0xC2) / Init(0xC4):
+      zero hits. So the C2 branch of End() cannot be reached from any current
+      call site. It is a latent trap, not an active defect.
+
+  1.3 client receive, C2/C4 split    -> BIG-ENDIAN     CORRECT
+      Source\Client\Main\src\Net\wsctlc.cpp:243-246
+        else if (m_RecvBuf[lOfs] == 0xC2 || m_RecvBuf[lOfs] == 0xC4)
+        {
+            size = (((int)(m_RecvBuf[lOfs + 1])) << 8) + m_RecvBuf[lOfs + 2];
+        }
+      Note the asymmetry: receive is BE while the C2 send branch in 1.2 is LE.
+
+  1.4 client dispatch, C2 header     -> BIG-ENDIAN     CORRECT
+      Source\Client\Main\src\WSclient.cpp:6107-6111
+        else if (ReceiveBuffer[0] == 0xC2)
+        {
+            HeadCode = ReceiveBuffer[3];
+            Size = (ReceiveBuffer[1] << 8) + ReceiveBuffer[2];
+        }
+
+  1.5 client C4 -> C2 rebuild        -> BIG-ENDIAN     CORRECT
+      Source\Client\Main\src\WSclient.cpp:6154-6162
+        byDec[0] = 0xC2;
+        byDec[1] = (BYTE)(iSize / 256);   // high first
+        byDec[2] = (BYTE)(iSize % 256);   // low second
+
+  1.6 server receive, C2/C4 split    -> BIG-ENDIAN     CORRECT
+      Source\MuServer\gameserver\GameServer\Source\giocp.cpp:440-447
+        SIZE_HEAD LPPWMSG_HEAD lphead = (LPPWMSG_HEAD)(recvbuf+lOfs);
+        size = ((WORD)(lphead->sizeH) << 8);
+        size |= (WORD)(lphead->sizeL);
+      Struct at Include\ProDef.h:18-24:
+        typedef struct { BYTE c; BYTE sizeH; BYTE sizeL; BYTE headcode; } PWMSG_HEAD;
+      offset 1 = sizeH, offset 2 = sizeL, and the code shifts sizeH left by 8.
+      That is BE by definition.
+
+  1.7 server SPE ExtractPacket, C2   -> BIG-ENDIAN     CORRECT
+      Source\MuServer\gameserver\GameServer\Source\Spe.h:79-81
+        case 0xC2:
+            wSize = ((WORD)m_byBuffer[1] << 8) + m_byBuffer[2];
+
+  1.8 server send, C4                -> BIG-ENDIAN     CORRECT
+      Source\MuServer\gameserver\GameServer\Source\giocp.cpp:650-661
+        ExSendBuf[0] = 0xC4;
+        ExSendBuf[1] = HIBYTE(iSize+3);   // high first
+        ExSendBuf[2] = LOBYTE(iSize+3);   // low second
+
+  1.9 server C4 -> C2 rebuild        -> LITTLE-ENDIAN  LIVE BUG
+      Source\MuServer\gameserver\GameServer\Source\giocp.cpp:514-523
+        byDec[0] = 0xC2;
+        WORD wSize = (WORD)iSize + 3;
+        byDec[1] = LOBYTE(wSize);    // low first  <-- LE
+        byDec[2] = HIBYTE(wSize);    // high second
+      The very next consumer is spe.ExtractPacket() at line 539, which per 1.7
+      reads (buf[1] << 8) + buf[2], i.e. it treats buf[1] as HIGH. The two
+      disagree. The source comment at 514-517 already admits the consequence:
+      "with fewer than 256 bytes it returns 2 (incomplete packet) and the
+      connection drops. Kept as in the binary."
+      So this is not my inference; it is the original author's own annotation,
+      preserved from the 0.96.40 binary behaviour.
+
+
+2. Worked numeric example (why it matters)
+------------------------------------------
+Take a real decrypted body of 46 bytes on the C4 path (iSize = 46).
+  wSize = 46 + 3 = 49 = 0x0031
+  giocp 1.9 writes: byDec[1] = 0x31, byDec[2] = 0x00
+  Spe.h 1.7 reads:  (0x31 << 8) + 0x00 = 0x3100 = 12544
+  m_wSize is about 49, so 49 < 12544 -> ExtractPacket returns 2
+  ("not complete packet") -> giocp logs "CStreamPacketEngine ExtractPacket Error"
+  and returns FALSE, dropping the connection.
+The breakage is total for any body under 256 bytes, which is nearly every
+C4 packet. That is why 0.97d in practice stays on C1/C3.
+
+
+3. Consequences for this test project
+-------------------------------------
+3.1 The scripts' BE construction is confirmed correct. spe_xor_check.py:152-155,
+    framing_check.py:88 and integration_check.py:94 are modelling what the
+    server parser and the client receive parser actually do. No script change
+    is needed.
+
+3.2 The NOTE in spe_xor_check.py:182-183 and integration_check.py:158 can be
+    refined from "NOT VERIFIED" to a two-part statement:
+      a) woven order = BE, established statically here (8 paths agree, 1 dead
+         LE path, 1 live LE bug documented by the original author);
+      b) whether a real 0.97d client ever puts C2/C4 on the wire remains
+         unverified, and by 3.3 the answer is probably never.
+
+3.3 Client-side C2/C4 sending is effectively unused: 71/71 Init() call sites
+    pass 0xC1, and the only C2 sender branch is the dead LE one. Any future
+    change that starts calling Init(0xC2) will emit little-endian length bytes
+    and the server will mis-size the frame. This is a real trap for anyone
+    extending the client, and worth a comment even though it is not a current
+    defect.
+
+3.4 The server's C4->C2 rebuild (1.9) is a genuine, still-live defect, but it
+    is in the original code path and is out of scope for this test project
+    (task constraint: do not modify existing game source). It is recorded here
+    so nobody later "fixes" the scripts to match the bug.
+
+
+4. What is still NOT VERIFIED after this audit
+----------------------------------------------
+- No packet was captured. The conclusion rests on source, not on wire bytes.
+  A pcap of a real C2/C4 exchange would be the confirmation, and that requires
+  a running server, which this task forbids.
+- Whether the shipped 0.97d client binary actually matches this source on the
+  71 Init() sites: the source is a reconstruction. Only the C2 comment at
+  StreamPacketEngine.h:67 quotes actual disassembly (0x004019F3).
+- The C4 path's behaviour above 256 bytes (where the SSE rebuild bug in 1.9
+  happens to produce the right answer by coincidence when lo/hi are both 0)
+  is not exercised.
+
+Status of this item, precisely:
+  C2/C4 length byte order, static determination   -> VERIFIED (this document)
+  C2/C4 length byte order, wire confirmation      -> NOT VERIFIED (needs pcap)
+  real client C2/C4 usage                         -> UNUSED per source, unconfirmed on binary
+
+
+5. How to reproduce the arithmetic
+----------------------------------
+The numeric claims in section 2 are not prose-only. Reference/c2_byteorder_probe.py
+re-encodes the formula from each of the nine cited lines and replays them:
+
+    cd Tools/NetCryptoTest
+    python Reference/c2_byteorder_probe.py
+
+Output (captured in Results/windows/c2-byteorder-probe.log, exit code 0):
+
+    writers: 5 total, 3 BE, 2 LE     readers: 4 total, 4 BE, 0 LE
+
+    claim 1  BE writer -> BE reader round-trips
+             0x0031 0x0102 0x00FF 0x1234 0xFFFF all read back unchanged
+
+    claim 2  the LE writer breaks against every BE reader
+             len=0x0031 wire=3100 -> all 4 readers see 0x3100
+
+    claim 3  server C4->C2 rebuild
+             body=46   wSize=0x0031 wire=3100 seen 0x3100 (12544) returns 2, drops
+             body=100  wSize=0x0067 wire=6700 seen 0x6700 (26368) returns 2, drops
+             body=255  wSize=0x0102 wire=0201 seen 0x0201 (513)  mismatch
+             body=256  wSize=0x0103 wire=0301 seen 0x0301 (769)  mismatch
+             body=300  wSize=0x012F wire=2F01 seen 0x2F01 (12033) mismatch
+
+    RESULT=PASS
+
+The probe models source formulas only. It is not a protocol test and it does not
+substitute for a capture; it exists so the audit's arithmetic can be re-checked
+without re-reading the game source.
+
