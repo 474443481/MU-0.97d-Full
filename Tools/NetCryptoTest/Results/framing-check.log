@@ -4,4 +4,9 @@ RESULT name=F-C3-BOUNDARY status=PASS body=184 S=253 kind=C3
 RESULT name=F-C4-BOUNDARY status=PASS body=192 S=264 kind=C4 size=267
 RESULT name=F-SERIAL-MISMATCH status=PASS frame_serial=20 serial_ok=False
 RESULT name=F-CORRUPT status=PASS reason=checksum
-FRAMING total=6 fails=0
+RESULT name=F-SERIAL-SEQ status=PASS accepted 0,1,2 prev=2
+RESULT name=F-SERIAL-SKIP status=PASS skip 5 rejected prev stays 0
+RESULT name=F-SERIAL-SEND status=PASS send_serial=[0, 1, 2]
+RESULT name=F-SIZE-ENC status=PASS enc_size mismatches=[]
+RESULT name=F-SIZE-DEC status=PASS dec_size mismatches=[]
+FRAMING total=11 fails=0
