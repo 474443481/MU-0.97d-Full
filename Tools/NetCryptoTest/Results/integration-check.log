@@ -1,0 +1,6 @@
+RESULT name=I-C1-C3 status=PASS kind=C3 S=22 serial=20 head=71 spe_status=0 recovered_len=11
+RESULT name=I-C2-C4 status=PASS kind=C4 S=264 i_size=192 spe_status=0
+RESULT name=I-C1-MULTI status=PASS chunks=4+5 S=22 spe_status=0
+RESULT name=I-CORRUPT status=PASS reason=checksum
+NOTE: C2 size endianness kept server-parser BE; wire LE/BE compatibility NOT VERIFIED.
+INTEGRATION total=4 fails=0
