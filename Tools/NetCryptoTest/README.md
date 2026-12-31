@@ -25,6 +25,7 @@ NetCryptoTest/
     cross_language_check.py      三方密文比对 + C++↔C# 双向解密交换
     stream_check.py              多块分片帧比对（C++/C#/参考模型，含尾块）
     framing_check.py             C3/C4 封包框架比对（参考模型：头/串行号/分支/大小字段）
+    keyload_check.py             LoadKey 密钥文件 chunk 解析框架比对（参考模型）
   Results/
     environment.txt              环境盘点（实际采集）
     cpp-test.log                C++ oracle 运行日志（13/13）
@@ -35,6 +36,8 @@ NetCryptoTest/
     cross-language-decrypt.log  C++↔C# 双向解密交换日志（12/12）
     stream-check.log            多块分片帧比对日志（3/3 MATCH）
     framing-check.log           C3/C4 封包框架比对日志（6/6 PASS）
+    keyload-check.log           LoadKey chunk 解析框架比对日志（6/6 PASS）
+    audit-notes.txt             服务端主体/明文 XorData 层补充核对记录
     parity-report.txt           比对报告（已验证 / 未验证）
     send-path-risk.txt          发送路径未初始化缓冲风险分析
     c3-offline-check.txt        C3/C4 外层封包离线核对
@@ -51,9 +54,9 @@ bash scripts/run_linux.sh
 
 流水线：生成夹具 → g++ 编译 oracle → 运行 oracle → 运行参考模型并逐字节比对
 → 编译运行 C# 端口 → 三方密文比对 + C++↔C# 双向解密交换 → 多块分片帧比对
-→ C3/C4 封包框架比对。
+→ C3/C4 封包框架比对 → LoadKey chunk 解析框架比对。
 当前结果：C++ 13/13、C# 13/13；三方密文 12/12 MATCH；C++↔C# 双向解密 12/12；
-多块分片帧 3/3 MATCH（含两块整块与 4/1 字节尾块）；封包框架 6/6 PASS。
+多块分片帧 3/3 MATCH；封包框架 6/6 PASS；密钥文件解析框架 6/6 PASS。
 
 ## 已完成项
 

@@ -31,3 +31,6 @@ fi
 
 echo "[6/6] packet framing check (reference model: C3/C4 envelope, serial, size)"
 python3 Reference/framing_check.py | tee Results/framing-check.log
+
+echo "[7/7] key-file chunk parser check (reference model: LoadKey id/size/fields)"
+python3 Reference/keyload_check.py | tee Results/keyload-check.log
