@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Target framework: use whatever SDK is installed on the Windows PC.
+       net8.0 is assumed here; if only an older SDK exists, switch to net6.0 /
+       netstandard2.0 - no NuGet packages are required. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>SimpleModulusPort</RootNamespace>
+  </PropertyGroup>
+
+</Project>
