@@ -1,8 +1,8 @@
 // NET-04 C# parity port. Mirrors Cpp/SimpleModulusOracle, which mirrors the repo
 // Source/Client/Main/src/Net/SimpleModulus.cpp.
 //
-// NOT COMPILED on the Linux validation host (no dotnet SDK there). On the Windows
-// PC: `dotnet run --project SimpleModulusPort.csproj <path-to-vectors.txt>`.
+// Compiled and run on .NET SDK 8.x (Linux validation host); also runs on Windows
+// PC with `dotnet run --project SimpleModulusPort.csproj <path-to-vectors.txt>`.
 //
 // Semantics: uint multiplication wraps unchecked 32-bit before modulo; ushort
 // words are little-endian; bit 0 of a byte sequence is the MSB of byte 0.
@@ -25,14 +25,6 @@ namespace SimpleModulusPort
 
         private static void Main(string[] args)
         {
-            string vecPath = args.Length > 0 ? args[0] : "TestVectors/vectors.txt";
-            if (!File.Exists(vecPath))
-            {
-                Console.WriteLine($"FATAL cannot open {vecPath}");
-                Environment.ExitCode = 2;
-                return;
-            }
-
             // startup key check
             for (int i = 0; i < KeyCount; i++)
             {
@@ -41,6 +33,24 @@ namespace SimpleModulusPort
                 if (unchecked(FixDec[i] * FixEnc[i]) % FixMod[i] != 1) { Console.WriteLine($"FATAL dec[{i}] not inverse"); return; }
             }
             Console.WriteLine("KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK");
+
+            // Cross-language mode: decrypt an externally supplied 11-byte ciphertext hex.
+            if (args.Length >= 2 && args[0] == "--decrypt")
+            {
+                byte[] ct = FromHex(args[1]);
+                Tuple<byte[], int> d = Decrypt(ct);
+                Console.WriteLine($"DECRYPT cipher={args[1]} plain={ToHex(d.Item1)} declen={d.Item2}");
+                Environment.ExitCode = d.Item2 < 0 ? 1 : 0;
+                return;
+            }
+
+            string vecPath = args.Length > 0 ? args[0] : "TestVectors/vectors.txt";
+            if (!File.Exists(vecPath))
+            {
+                Console.WriteLine($"FATAL cannot open {vecPath}");
+                Environment.ExitCode = 2;
+                return;
+            }
 
             var vectors = LoadVectors(vecPath);
             Console.WriteLine($"VECTORS loaded={vectors.Count} from {vecPath}");
@@ -82,10 +92,10 @@ namespace SimpleModulusPort
 
         private static byte[] Encrypt(byte[] src, int len)
         {
-            byte[] out = new byte[EncBlockSize];
+            byte[] output = new byte[EncBlockSize];
             // single-block validation driver; mirror EncryptBlock for block 0
-            EncryptBlock(out, src, len);
-            return out;
+            EncryptBlock(output, src, len);
+            return output;
         }
 
         private static Tuple<byte[], int> Decrypt(byte[] ct)
