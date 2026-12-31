@@ -28,7 +28,7 @@ ROOT = os.path.dirname(HERE)
 RES = os.path.join(ROOT, "Results")
 
 MAX_SPE = 1024
-SIZE_FILTER = 3
+SIZE_FILTER = 32
 
 # Identical 32-byte filter in StreamPacketEngine.h:79-85 and Spe.h:44-50.
 FILTER = [
@@ -71,13 +71,13 @@ class ClientEngine:
             return
         self.add_data(bytes([headcode]), b_xor=False)
 
-    def end(self, size_end: str = "le"):
-        """Patch the size field. size_end: 'le' per client End(), 'be' per
+    def end(self, size_endian: str = "le"):
+        """Patch the size field. size_endian: 'le' per client End(), 'be' per
         the server parser expectation used by the round-trip cases."""
         if self.buf[0] == 0xC1:
             self.buf[1] = self.size & 0xFF
         elif self.buf[0] == 0xC2:
-            if size_end == "le":
+            if size_endian == "le":
                 self.buf[1] = self.size & 0xFF
                 self.buf[2] = (self.size >> 8) & 0xFF
             else:
@@ -113,12 +113,12 @@ def server_extract(raw: bytes):
     return 0, bytes(buf[:w_size])
 
 
-def build_packet(kind: int, headcode: int, chunks, size_end="be"):
+def build_packet(kind: int, headcode: int, chunks, size_endian="be"):
     eng = ClientEngine()
     eng.init(kind, headcode)
     for chunk in chunks:
         eng.add_data(chunk, b_xor=True)
-    return eng.end(size_end=size_end)
+    return eng.end(size_endian=size_endian)
 
 
 def main():
@@ -152,7 +152,7 @@ def main():
     # 3. C2 packet, size written big-endian to match the server parser; the
     #    chained XOR math itself is independent of the size encoding.
     body3 = bytes(range(12))
-    frame3 = build_packet(0xC2, 0x02, [body3], size_end="be")
+    frame3 = build_packet(0xC2, 0x02, [body3], size_endian="be")
     st3, out3 = server_extract(frame3)
     check("X-C2-BODY", st3 == 0 and out3[0] == 0xC2 and out3[3:] == bytes([0x02]) + body3,
           f"status={st3} len={len(out3)} body={len(body3)}B")
