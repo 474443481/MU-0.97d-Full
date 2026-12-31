@@ -73,7 +73,7 @@ int main(int argc, char** argv)
         printf(" dec=");
         for (int i = 0; i < n; ++i) printf("%02X", pt[i]);
         printf(" declen=%d status=%s\n", decLen, ok ? "PASS" : "FAIL");
-        return ok ? 0 : 1;
+        return ok ? 0 : ;
     }
 
     // Cross-language mode: decrypt an externally supplied 11-byte ciphertext hex.
@@ -90,7 +90,7 @@ int main(int argc, char** argv)
         printf("DECRYPT cipher=%s plain=", hx);
         for (int i = 0; i < 8; ++i) printf("%02X", pt[i]);
         printf(" declen=%d\n", dl);
-        return dl < 0 ? 1 : ;
+        return dl < 0 ? 1 : 0;
     }
 
     std::vector<Vec> vecs;
