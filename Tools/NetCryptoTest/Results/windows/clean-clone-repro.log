@@ -1,0 +1,116 @@
+# 干净克隆复现验证（第三方可复现性）
+# 来源：从 GitHub 重新浅克隆 net04-pc-crypto-test-artifacts 到临时目录后完整重跑
+# 克隆目标：C:\Users\Administrator\AppData\Local\Temp\net04-clean-check\repo（仓库外的临时目录）
+# 说明：本文件为原始 stdout 拼接，未编辑；EXIT_* 为各命令退出码。
+
+[clean-clone] HEAD=babdfeeaf223f323e7c0ec188bae02ec53d134a5
+[1] cl x64 build oracle
+SimpleModulusOracle.cpp
+main.cpp
+正在生成代码...
+EXIT_BUILD_CPP=0
+[2] oracle vs vectors
+KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK
+VECTORS loaded=12 from TestVectors\vectors.txt
+RESULT name=V1-FIXED plain=1122334455667788 len=8 cipher=22890D4F0855B232144570 dec=1122334455667788 declen=8 status=PASS
+RESULT name=V2-ZERO plain=0000000000000000 len=8 cipher=919003488B5E731260CDF8 dec=0000000000000000 declen=8 status=PASS
+RESULT name=V3-FF plain=FFFFFFFFFFFFFFFF len=8 cipher=EE6836AEC111502FD0CDF8 dec=FFFFFFFFFFFFFFFF declen=8 status=PASS
+RESULT name=V4-ASC plain=0001020304050607 len=8 cipher=878B2763C2C6936EBCCDF8 dec=0001020304050607 declen=8 status=PASS
+RESULT name=V5-DESC plain=0706050403020100 len=8 cipher=94B806D800DE61ABE4CDF8 dec=0706050403020100 declen=8 status=PASS
+RESULT name=TAIL-1 plain=01AAAAAAAAAAAAAA len=1 cipher=9C0022B883C7B319286F53 dec=01AAAAAAAAAAAAAA declen=1 status=PASS
+RESULT name=TAIL-2 plain=0102AAAAAAAAAAAA len=2 cipher=E9E01AB48D2902FDA4C4FB dec=0102AAAAAAAAAAAA declen=2 status=PASS
+RESULT name=TAIL-3 plain=010203AAAAAAAAAA len=3 cipher=94E218B18FBB138D786C52 dec=010203AAAAAAAAAA declen=3 status=PASS
+RESULT name=TAIL-4 plain=01020304AAAAAAAA len=4 cipher=928815D08BC6225D8CC5FC dec=01020304AAAAAAAA declen=4 status=PASS
+RESULT name=TAIL-5 plain=0102030405AAAAAA len=5 cipher=928836904466A381A06B53 dec=0102030405AAAAAA declen=5 status=PASS
+RESULT name=TAIL-6 plain=010203040506AAAA len=6 cipher=928809B10BFA43948CC4FF dec=010203040506AAAA declen=6 status=PASS
+RESULT name=TAIL-7 plain=01020304050607AA len=7 cipher=928809B10BE9B390706852 dec=01020304050607AA declen=7 status=PASS
+RESULT name=V1-CORRUPT cipher=22890D4F08AAB232144570 declen=-1 status=CHECKSUM-REJECTED
+SUMMARY pass=13 fail=0
+EXIT_ORACLE=0
+[3] dotnet build + run
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:06.20
+EXIT_DOTNET_BUILD=0
+KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK
+VECTORS loaded=12 from ../../TestVectors/vectors.txt
+RESULT name=V1-FIXED plain=1122334455667788 len=8 cipher=22890D4F0855B232144570 dec=1122334455667788 declen=8 status=PASS
+RESULT name=V2-ZERO plain=0000000000000000 len=8 cipher=919003488B5E731260CDF8 dec=0000000000000000 declen=8 status=PASS
+RESULT name=V3-FF plain=FFFFFFFFFFFFFFFF len=8 cipher=EE6836AEC111502FD0CDF8 dec=FFFFFFFFFFFFFFFF declen=8 status=PASS
+RESULT name=V4-ASC plain=0001020304050607 len=8 cipher=878B2763C2C6936EBCCDF8 dec=0001020304050607 declen=8 status=PASS
+RESULT name=V5-DESC plain=0706050403020100 len=8 cipher=94B806D800DE61ABE4CDF8 dec=0706050403020100 declen=8 status=PASS
+RESULT name=TAIL-1 plain=01AAAAAAAAAAAAAA len=1 cipher=9C0022B883C7B319286F53 dec=01AAAAAAAAAAAAAA declen=1 status=PASS
+RESULT name=TAIL-2 plain=0102AAAAAAAAAAAA len=2 cipher=E9E01AB48D2902FDA4C4FB dec=0102AAAAAAAAAAAA declen=2 status=PASS
+RESULT name=TAIL-3 plain=010203AAAAAAAAAA len=3 cipher=94E218B18FBB138D786C52 dec=010203AAAAAAAAAA declen=3 status=PASS
+RESULT name=TAIL-4 plain=01020304AAAAAAAA len=4 cipher=928815D08BC6225D8CC5FC dec=01020304AAAAAAAA declen=4 status=PASS
+RESULT name=TAIL-5 plain=0102030405AAAAAA len=5 cipher=928836904466A381A06B53 dec=0102030405AAAAAA declen=5 status=PASS
+RESULT name=TAIL-6 plain=010203040506AAAA len=6 cipher=928809B10BFA43948CC4FF dec=010203040506AAAA declen=6 status=PASS
+RESULT name=TAIL-7 plain=01020304050607AA len=7 cipher=928809B10BE9B390706852 dec=01020304050607AA declen=7 status=PASS
+RESULT name=V1-CORRUPT cipher=22890D4F08AAB232144570 declen=-1 status=CHECKSUM-REJECTED
+SUMMARY pass=13 fail=0
+EXIT_DOTNET_RUN=0
+[4] reference model + compare_cipher
+RESULT name=V1-FIXED plain=1122334455667788 len=8 cipher=22890D4F0855B232144570 dec=1122334455667788 declen=8 status=PASS
+RESULT name=V2-ZERO plain=0000000000000000 len=8 cipher=919003488B5E731260CDF8 dec=0000000000000000 declen=8 status=PASS
+RESULT name=V3-FF plain=FFFFFFFFFFFFFFFF len=8 cipher=EE6836AEC111502FD0CDF8 dec=FFFFFFFFFFFFFFFF declen=8 status=PASS
+RESULT name=V4-ASC plain=0001020304050607 len=8 cipher=878B2763C2C6936EBCCDF8 dec=0001020304050607 declen=8 status=PASS
+RESULT name=V5-DESC plain=0706050403020100 len=8 cipher=94B806D800DE61ABE4CDF8 dec=0706050403020100 declen=8 status=PASS
+RESULT name=TAIL-1 plain=01AAAAAAAAAAAAAA len=1 cipher=9C0022B883C7B319286F53 dec=01AAAAAAAAAAAAAA declen=1 status=PASS
+RESULT name=TAIL-2 plain=0102AAAAAAAAAAAA len=2 cipher=E9E01AB48D2902FDA4C4FB dec=0102AAAAAAAAAAAA declen=2 status=PASS
+RESULT name=TAIL-3 plain=010203AAAAAAAAAA len=3 cipher=94E218B18FBB138D786C52 dec=010203AAAAAAAAAA declen=3 status=PASS
+RESULT name=TAIL-4 plain=01020304AAAAAAAA len=4 cipher=928815D08BC6225D8CC5FC dec=01020304AAAAAAAA declen=4 status=PASS
+RESULT name=TAIL-5 plain=0102030405AAAAAA len=5 cipher=928836904466A381A06B53 dec=0102030405AAAAAA declen=5 status=PASS
+RESULT name=TAIL-6 plain=010203040506AAAA len=6 cipher=928809B10BFA43948CC4FF dec=010203040506AAAA declen=6 status=PASS
+RESULT name=TAIL-7 plain=01020304050607AA len=7 cipher=928809B10BE9B390706852 dec=01020304050607AA declen=7 status=PASS
+OPENMU-REFERENCE fails=0
+EXIT_REF=0
+--- swap oracle output into Results/cpp-test.log for compare_cipher ---
+EXIT_PYLOG=0
+EXIT_CSLOG=0
+python Reference\compare_cipher.py
+COMPARE name=V1-CORRUPT status=SIDE-ONLY (self-test, excluded from parity)
+COMPARE total=12 fails=0
+EXIT_COMPARE=0
+python Reference\cross_language_check.py
+SWAP name=V5-DESC plain=0706050403020100 plen=8 C++->C# plain=0706050403020100 dl=8 C#->C++ plain=0706050403020100 dl=8 status=PASS
+CROSS-LANGUAGE total=12 fails=0
+EXIT_XLANG=0
+python Reference\stream_check.py
+STREAM name=M-TAIL1 len=9 ref=22890D4F0855B2321445709C0022B883C7B319286F53 cpp=22890D4F0855B2321445709C0022B883C7B319286F53 cs=22890D4F0855B2321445709C0022B883C7B319286F53 cpp_status=PASS cs_status=PASS status=MATCH
+STREAM total=3 fails=0
+EXIT_stream_check=0
+python Reference\framing_check.py
+RESULT name=F-CORRUPT status=PASS reason=checksum
+FRAMING total=6 fails=0
+EXIT_framing_check=0
+python Reference\keyload_check.py
+RESULT name=K-FIELD status=PASS field selection misaligned, decoded dec != fixture
+KEYLOAD total=6 fails=0
+EXIT_keyload_check=0
+python Reference\spe_xor_check.py
+NOTE C2 size endianness: client End() writes WORD little-endian; server ExtractPacket reads C2 big-endian. Wire compatibility NOT VERIFIED.
+SPE-XOR total=7 fails=0
+EXIT_spe_xor_check=0
+python Reference\integration_check.py
+NOTE: C2 size endianness kept server-parser BE; wire LE/BE compatibility NOT VERIFIED.
+INTEGRATION total=4 fails=0
+EXIT_integration_check=0
+=== 构建 .lib 探针 (x86) ===
+probe_lib_vectors.cpp(160): warning C4996: 'sscanf': This function or variable may be unsafe. Consider using sscanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+EXIT_BUILD_LIB=0
+probe_keyload.cpp(153): warning C4996: 'fopen': This function or variable may be unsafe. Consider using fopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+EXIT_BUILD_KEYLOAD=0
+LIBSUMMARY pass=8 fail=0
+EXIT_LIBVEC=0
+KEYLOAD-LIB pass=9 fail=0
+EXIT_KEYLOADLIB=0
+python Reference\fuzz_parity.py
+FUZZ engine=lib matched=180/180
+FUZZ total=180 fails=0 engines=3
+CORRUPT total=60 reference_rejected=54 reference_accepted=6 disagreements=0 fails=0
+CORRUPT NOTE some single-bit flips still passed the checksum; recorded as observation, not treated as failure.
+NOTE offline algorithm-level only; synthetic keys; live C3/C4 protocol NOT VERIFIED.
+EXIT_FUZZ=0

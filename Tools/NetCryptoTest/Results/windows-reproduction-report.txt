@@ -264,6 +264,28 @@ SHA256：E16F5E13C5F473E9C24953ECC3BC92C10620D47AA450F4526366D8BD04C523DE
   含义：该密文格式的完整性校验很弱，不能当作防篡改手段。
   边界：该比例来自合成夹具与固定翻转策略，真实密钥/真实协议下未测。
 
+7.4 干净克隆复现验证（第三方可复现性，新增）
+  为了回答“别人 clone 下来能不能复现”，从 GitHub 重新浅克隆分支到仓库外的临时目录
+  （C:\Users\Administrator\AppData\Local\Temp\net04-clean-check\repo，HEAD=babdfee），
+  不带任何本地改动，按报告第三节的顺序完整重跑一遍。
+  结果：19 条命令退出码全为 0，数字与本机首次运行完全一致。
+    C++ oracle            SUMMARY pass=13 fail=0
+    C# 端口               SUMMARY pass=13 fail=0
+    compare_cipher        COMPARE total=12 fails=0
+    cross_language_check  cross-language 12/12、CROSS-LANGUAGE 12/12
+    stream_check          STREAM total=3 fails=0
+    framing_check         FRAMING total=6 fails=0
+    keyload_check         KEYLOAD total=6 fails=0
+    spe_xor_check         SPE-XOR total=7 fails=0
+    integration_check     INTEGRATION total=4 fails=0
+    .lib 固定夹具         LIBSUMMARY pass=8 fail=0
+    .lib 密钥解析         KEYLOAD-LIB pass=9 fail=0
+    fuzz_parity           FUZZ 180/180、CORRUPT 60（拒绝54/接受6，disagreements=0）
+  日志：D:\123\0.97\Tools\NetCryptoTest\Results\windows\clean-clone-repro.log
+  说明：浅克隆里没有预编译产物，C++/C#/.lib 探针都是由该克隆现场编译的，
+  因此这份日志同时证明“构建脚本与源码在干净树上自洽”。
+  注意：浅克隆里仍然需要 DOTNET_ROLL_FORWARD=LatestMajor（本机无 .NET 8 运行时）。
+
 
 八、仍未验证（NOT VERIFIED，不得写成已通过）
 --------------------------------------------
