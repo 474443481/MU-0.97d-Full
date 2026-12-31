@@ -92,6 +92,65 @@ def make_cases(rng):
     return cases
 
 
+def parse_decrypt(stdout):
+    line = next((ln for ln in stdout.splitlines() if ln.startswith("DECRYPT")), "")
+    if not line:
+        return None
+    got = {}
+    for tok in line.split():
+        if "=" in tok:
+            k, v = tok.split("=", 1)
+            got[k] = v
+    return (got.get("plain", ""), int(got.get("declen", "-99")))
+
+
+def run_decrypt(argv, ct_hex):
+    try:
+        r = subprocess.run(argv + ["--decrypt", ct_hex],
+                           capture_output=True, text=True, timeout=120)
+    except Exception:  # noqa: BLE001
+        return None
+    return parse_decrypt(r.stdout)
+
+
+def phase_corrupt(engines, ref, rng, lines, n=60):
+    """Flip one random bit in a valid ciphertext and require every engine to reach
+    the SAME verdict as the reference model (accept/reject + declen)."""
+    fails = 0
+    rejected = 0
+    accepted = 0
+    disagree = 0
+    for i in range(n):
+        buf = bytes(rng.randrange(256) for _ in range(8))
+        ct = bytearray(bytes.fromhex(ref.encrypt_stream(buf, 8).hex()))
+        pos = rng.randrange(11)
+        ct[pos] ^= 1 << rng.randrange(8)
+        ct_hex = ct.hex().upper()
+        ref_pt, ref_dl = ref.decrypt_stream(bytes(ct))
+        ref_verdict = (ref_dl < 0)
+        rejected += 1 if ref_verdict else 0
+        accepted += 0 if ref_verdict else 1
+        for key, argv in engines.items():
+            got = run_decrypt(argv, ct_hex)
+            if got is None:
+                disagree += 1
+                lines.append(f"CORRUPT name=C{i:03d} engine={key} status=NO-OUTPUT")
+                fails += 1
+                continue
+            _, dl = got
+            if (dl < 0) != ref_verdict or (not ref_verdict and dl != ref_dl):
+                disagree += 1
+                fails += 1
+                lines.append(f"CORRUPT name=C{i:03d} engine={key} ct={ct_hex} "
+                             f"ref_declen={ref_dl} declen={dl} status=DISAGREE")
+    lines.append(f"CORRUPT total={n} reference_rejected={rejected} "
+                 f"reference_accepted={accepted} disagreements={disagree} fails={fails}")
+    if accepted:
+        lines.append("CORRUPT NOTE some single-bit flips still passed the checksum; "
+                     "recorded as observation, not treated as failure.")
+    return fails
+
+
 def main():
     fx = json.load(open(os.path.join(ROOT, "TestVectors", "algorithm-vectors.json")))
     ref = Ref(fx["keys"]["modulus"], fx["keys"]["enc"],
@@ -143,6 +202,11 @@ def main():
     lines.append(f"FUZZ total={len(cases)} fails={fails} "
                  f"engines={len(engines)}" +
                  (f" skipped={','.join(missing)}" if missing else ""))
+
+    # Phase 2: single-bit corruption -> every engine must reach the same verdict
+    corrupt_fails = phase_corrupt(engines, ref, rng, lines)
+    fails += corrupt_fails
+
     lines.append("NOTE offline algorithm-level only; synthetic keys; "
                  "live C3/C4 protocol NOT VERIFIED.")
 

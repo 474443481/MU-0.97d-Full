@@ -103,3 +103,23 @@
    - .lib 与 gameserver 收发路径（giocp.cpp / ProtocolRecvDispatch）的组合；
    - 真实 C3/C4 联机协议兼容性；
    - 客户端 SendPacket 未初始化尾块在真实构建中的实际内容。
+5) 密钥文件解析（新增 probe_keyload.cpp）
+   让 .lib 自己 LoadEncryptionKey / LoadDecryptionKey 读本程序写出的合成 chunk
+   （id=0x1112，size=54，字段顺序 modulus/enc(or dec)/xor，DWORD 与
+   s_dwSaveLoadXOR 异或）。结果 9/9 PASS：
+     - 运行时读出的 s_dwSaveLoadXOR = 3F08A79B E25CC287 93D27AB9 20DEA7BF，
+       与本节第五节记录的 .data 常量逐值一致；
+     - LoadEncryptionKey 返回 TRUE，载入后密钥生效，加密 V1 得到
+       22890D4F0855B232144570（与 oracle 相同）；
+     - LoadDecryptionKey 同样生效，解密还原明文；
+     - chunk id 0x1111 与声明 size=1 均被拒绝。
+   证据：Results/windows/server-lib-keyload-windows.log
+   意义：Reference/keyload_check.py 此前只是 Python 重实现自证，
+   现在“密钥文件布局 + 反混淆表”由真实 .lib 确认。
+   未读取任何真实 Enc1.dat/Dec1.dat/Enc2.dat/Dec2.dat。
+
+6) 单比特翻转拒收一致性
+   60 个单比特翻转样本，C++ / C# / .lib 的接受-拒绝判定与参考模型 0 分歧；
+   其中 6 次（10%）通过了校验和 —— 与 16 位校验和的随机漏检率不符，
+   说明部分比特落在校验和/长度编码不敏感的位置。四实现行为一致，
+   属算法本身性质；但据此可知该格式完整性校验很弱，不能当防篡改用。

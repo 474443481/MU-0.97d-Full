@@ -26,6 +26,8 @@ SPE 链式 XOR                  8/8 PASS       7/7 PASS（脚本只有7条）   
 INTEGRATION 端到端            4/4 PASS       4/4 PASS                通过
 服务端 SimpleModulus.lib      NOT RUN        链接+8/8 密文一致         额外完成（原计划 TODO）
 四方随机模糊（含 .lib）        —             180/180 逐字节一致        额外完成
+真实 .lib 密钥文件解析        —             9/9 PASS                 额外完成
+单比特翻转拒收一致性          —             60/60 判定一致（0 分歧）   额外完成
 真实 C3/C4 联机协议兼容       —              NOT VERIFIED             未验证
 
 关键点：所有“通过”的项目都是逐字节比对密文，不是只比长度或部分字段。
@@ -88,6 +90,9 @@ INTEGRATION 端到端            4/4 PASS       4/4 PASS                通过
 19 probe_lib_vectors.exe                                              0    同上日志  LIBSUMMARY pass=8 fail=0
 20 python Reference\fuzz_parity.py                                     0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\fuzz-parity.log
                                                                            FUZZ total=180 fails=0 engines=3
+                                                                           CORRUPT total=60 disagreements=0 fails=0
+21 cl(x86) probe_keyload.cpp + lib                                     0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\server-lib-keyload-windows.log
+22 probe_keyload.exe                                                   0    同上日志  KEYLOAD-LIB pass=9 fail=0
 
 说明：第 02 步是“绝不修改源码”的真实编译结果，必须先跑一次才算诚实。
 第 04 步之后所有结果都建立在“第 06 节的一字符还原”之上，已在报告中标注。
@@ -179,7 +184,8 @@ ROLLBACK    : cd D:\123\0.97 && git checkout -- Tools/NetCryptoTest/Cpp/SimpleMo
 
 新增文件（均为测试产物，未触碰游戏代码）：
   Tools/NetCryptoTest/server-lib-probe/probe.cpp
-  Tools/NetCryptoTest/server-lib-probe/probe_lib_vectors.cpp（含 --stream 模式）
+  Tools/NetCryptoTest/server-lib-probe/probe_lib_vectors.cpp（含 --stream / --decrypt 模式）
+  Tools/NetCryptoTest/server-lib-probe/probe_keyload.cpp（真实 .lib 密钥文件解析）
   Tools/NetCryptoTest/Reference/fuzz_parity.py（四方随机模糊比对）
   Tools/NetCryptoTest/Results/environment-windows.txt
   Tools/NetCryptoTest/Results/windows/  （本机全部实跑日志）
@@ -228,6 +234,35 @@ SHA256：E16F5E13C5F473E9C24953ECC3BC92C10620D47AA450F4526366D8BD04C523DE
   同时说明尾块 padding 内容任意时四个实现仍能还原正确有效长度
   （即 checksum/length 编码对尾块任意字节是自洽的），
   但这不等于原版客户端未初始化栈内存的发送行为是安全的。
+
+7.2 真实 .lib 的密钥文件解析（server-lib-probe/probe_keyload.cpp，新增）
+  让 .lib 自己读合成密钥文件（不是读真实 Enc1/Dec1/Enc2/Dec2.dat）：
+  运行时读出的 s_dwSaveLoadXOR = 3F08A79B E25CC287 93D27AB9 20DEA7BF，
+  与分支审计文档 server-lib-audit.txt 第五节记录的 .data 常量完全一致。
+    L-WRITE-ENC      写入合成 chunk（id=0x1112, size=54, mod+enc+xor）   PASS
+    L-LOAD-ENC       LoadEncryptionKey 返回 TRUE                        PASS
+    L-KEYS-LIVE      载入后 modulus/enc/xor 等于合成夹具               PASS
+    L-ENCRYPT-USE    用文件载入的密钥加密 V1 = 22890D4F0855B232144570   PASS
+    L-WRITE-DEC / L-LOAD-DEC / L-DECRYPT-USE  解密路径同样还原明文      PASS
+    L-BAD-ID         chunk id 0x1111 被拒                              PASS
+    L-BAD-SIZE       声明 size=1 被拒                                  PASS
+  KEYLOAD-LIB pass=9 fail=0
+  日志：D:\123\0.97\Tools\NetCryptoTest\Results\windows\server-lib-keyload-windows.log
+  意义：keyload_check.py 之前只是 Python 重实现自证；现在真实 .lib 认同一套
+  文件布局与 DWORD 反混淆表，"密钥文件格式理解正确"由真实代码确认。
+
+7.3 单比特翻转的拒收一致性（fuzz_parity.py 第二阶段，新增）
+  60 个样本：取合法 11 字节密文，随机翻 1 个比特，四方各自解密并要求判定一致。
+    CORRUPT total=60 reference_rejected=54 reference_accepted=6
+    disagreements=0 fails=0
+  即：C++ / C# / .lib 三方对每一个样本的接受/拒绝结论与参考模型完全相同，
+  没有任何一处分歧。
+  观察（不是失败）：60 次单比特翻转里有 6 次（10%）通过了校验和。
+  16 位校验和在随机比特下理论漏检率约 1/65536，实测 10% 说明被翻转的比特
+  有一部分落在校验和/长度编码不敏感的位置。四个实现行为一致，
+  说明这是算法本身的性质，不是某个移植件的 bug。
+  含义：该密文格式的完整性校验很弱，不能当作防篡改手段。
+  边界：该比例来自合成夹具与固定翻转策略，真实密钥/真实协议下未测。
 
 
 八、仍未验证（NOT VERIFIED，不得写成已通过）

@@ -9,3 +9,4 @@ Cpp/SimpleModulusOracle/oracle
 __pycache__/
 *.pyc
 *.obj
+server-lib-probe/tmp/

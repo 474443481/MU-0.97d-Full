@@ -147,9 +147,33 @@ static int run_stream(const char* hx, int validLen)
     return ok ? 0 : 1;
 }
 
+static int run_decrypt(const char* hx)
+{
+    KeyedSimpleModulus sm;
+    sm.Init();
+    sm.SetKeys(kMod, kEnc, kDec, kXor);
+
+    unsigned char ct[11];
+    for (int i = 0; i < 11; ++i)
+    {
+        unsigned int b = 0;
+        sscanf(hx + 2 * i, "%02X", &b);
+        ct[i] = (unsigned char)b;
+    }
+    unsigned char pt[8];
+    memset(pt, 0, sizeof(pt));
+    int dl = sm.Decrypt(pt, ct, 11);
+    printf("DECRYPT cipher=%s plain=", hx);
+    for (int i = 0; i < 8; ++i) printf("%02X", pt[i]);
+    printf(" declen=%d\n", dl);
+    return dl < 0 ? 0 : 0;   // rejection is the expected outcome, caller decides
+}
+
 int main(int argc, char** argv)
 {
     if (argc >= 4 && strcmp(argv[1], "--stream") == 0)
         return run_stream(argv[2], atoi(argv[3]));
+    if (argc >= 3 && strcmp(argv[1], "--decrypt") == 0)
+        return run_decrypt(argv[2]);
     return run_fixed();
 }

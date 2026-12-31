@@ -4,4 +4,6 @@ FUZZ engine=cpp matched=180/180
 FUZZ engine=cs matched=180/180
 FUZZ engine=lib matched=180/180
 FUZZ total=180 fails=0 engines=3
+CORRUPT total=60 reference_rejected=54 reference_accepted=6 disagreements=0 fails=0
+CORRUPT NOTE some single-bit flips still passed the checksum; recorded as observation, not treated as failure.
 NOTE offline algorithm-level only; synthetic keys; live C3/C4 protocol NOT VERIFIED.

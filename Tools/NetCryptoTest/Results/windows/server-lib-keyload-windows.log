@@ -1,0 +1,16 @@
+probe_keyload.cpp
+probe_keyload.cpp(65): warning C4996: 'fopen': This function or variable may be unsafe. Consider using fopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+probe_keyload.cpp(85): warning C4996: 'sprintf': This function or variable may be unsafe. Consider using sprintf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+probe_keyload.cpp(153): warning C4996: 'fopen': This function or variable may be unsafe. Consider using fopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+SAVELOADXOR=3F08A79B E25CC287 93D27AB9 20DEA7BF
+RESULT name=L-WRITE-ENC status=PASS synthetic enc chunk written (id=0x1112)
+RESULT name=L-LOAD-ENC status=PASS LoadEncryptionKey(synthetic) returned TRUE
+RESULT name=L-KEYS-LIVE status=PASS loaded modulus/enc/xor equal synthetic fixture
+RESULT name=L-ENCRYPT-USE status=PASS 22890D4F0855B232144570
+NOTE L-ENCRYPT-USE cipher=22890D4F0855B232144570 expect=22890D4F0855B232144570
+RESULT name=L-WRITE-DEC status=PASS synthetic dec chunk written (id=0x1112)
+RESULT name=L-LOAD-DEC status=PASS LoadDecryptionKey(synthetic) returned TRUE
+RESULT name=L-DECRYPT-USE status=PASS decrypt with file-loaded keys recovers V1 plaintext
+RESULT name=L-BAD-ID status=PASS chunk id 0x1111 rejected
+RESULT name=L-BAD-SIZE status=PASS declared size=1 rejected
+KEYLOAD-LIB pass=9 fail=0
