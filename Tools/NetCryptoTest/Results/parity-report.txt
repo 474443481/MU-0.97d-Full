@@ -1,0 +1,114 @@
+NET-04 算法层比对报告（parity-report）
+=====================================
+生成时间：2026-12-31 (UTC+8)
+验证环境：Ubuntu 22.04 x86_64 云主机（非用户 Windows PC）
+原始仓库：474443481/MU-0.97d-Full，分支 net04-pc-crypto-validation，HEAD 64ae86c
+隔离目录：NetCryptoTest/（未改动任何游戏源码/服务端/数据库/main 分支）
+
+一、工具链版本（实际采集）
+--------------------------
+- OS: Ubuntu 22.04.5 LTS, x86_64
+- Git: 2.34.1
+- C++: g++ 11.4.0（cl.exe / clang 不存在）
+- .NET SDK: 缺失（dotnet 不存在，未安装）
+- Python: 3.12.11（仅参考模型与夹具生成）
+- 完整盘点见 Results/environment.txt
+
+二、实际执行的命令与退出码
+--------------------------
+1. 生成合成夹具（密钥 + 向量）
+   python3 Reference/gen_fixture.py
+   退出码：0（模数非零、gcd(enc,mod)=1、dec 为模逆 全部通过）
+
+2. 编译 C++ oracle
+   g++ -std=c++17 -O2 -Wall -Wextra -o Cpp/SimpleModulusOracle/oracle \
+       Cpp/SimpleModulusOracle/SimpleModulusOracle.cpp Cpp/SimpleModulusOracle/main.cpp
+   退出码：0（无编译错误）
+
+3. 运行 C++ oracle（12 个固定向量 + 1 个损坏块拒绝）
+   ./Cpp/SimpleModulusOracle/oracle TestVectors/vectors.txt
+   退出码：0（SUMMARY pass=13 fail=0）
+   完整日志：Results/cpp-test.log
+
+4. 运行 OpenMU 独立参考模型（Python 字节管线）
+   python3 Reference/reference_openmu.py
+   退出码：0（OPENMU-REFERENCE fails=0）
+   完整日志：Results/python-parity.log
+
+5. 逐字节比对 C++ vs 参考模型密文
+   python3 Reference/compare_cipher.py
+   退出码：0（COMPARE total=12 fails=0）
+   完整日志：Results/parity-compare.log
+
+三、固定向量结果（C++ oracle）
+-----------------------------
+向量        明文(HEX)                          有效长度  状态
+V1-FIXED   1122334455667788                   8        PASS
+V2-ZERO    0000000000000000                   8        PASS
+V3-FF      FFFFFFFFFFFFFFFFFFFFFFFF            8        PASS
+V4-ASC     0001020304050607                   8        PASS
+V5-DESC    0706050403020100                   8        PASS
+TAIL-1     01AAAAAAAAAAAAAAAA                 1        PASS
+TAIL-2     0102AAAAAAAAAAAAAAAA               2        PASS
+TAIL-3     010203AAAAAAAAAA                   3        PASS
+TAIL-4     01020304AAAAAAAA                   4        PASS
+TAIL-5     0102030405AAAAAA                   5        PASS
+TAIL-6     010203040506AAAA                   6        PASS
+TAIL-7     01020304050607AA                   7        PASS
+V1-CORRUPT 翻转密文第 6 字节，解密返回 -1         -        CHECKSUM-REJECTED
+
+四、C++ 与参考模型密文逐字节对照
+-------------------------------
+12 个向量的 11 字节密文在 C++ oracle 与 Python 参考模型之间完全一致
+（COMPARE total=12 fails=0，见 parity-compare.log）。
+示例：
+  V1-FIXED 22890D4F0855B232144570
+  V2-ZERO  919003488B5E731260CDF8
+  V3-FF    EE6836AEC111502FD0CDF8
+  TAIL-1   9C0022B883C7B319286F53
+
+双向解密（本机 oracle 内）：
+- C++ 加密 → C++ 解密：12/12 成功，有效长度还原正确。
+- C# 加密 → C# 解密：NOT RUN（本机无 dotnet SDK）。
+- C++ 加密 → C# 解密 / C# 加密 → C++ 解密：NOT RUN（待 C# 编译后执行）。
+
+五、算法核对结论（依据仓库 SimpleModulus.cpp/.h）
+-----------------------------------------------
+- 8 字节明文块 → 11 字节密文块。
+- 4 个 WORD 按小端读取。
+- DWORD 乘法按 unchecked 32 位回绕后再取模（C++ uint32 / C# uint 语义一致）。
+- 4 个 18-bit 数据段按 AddBits/Shift 位序编码；末尾 16 bit 为长度/校验字段。
+- checksum 初值 0xF8，按仓库 EncryptBlock/DecryptBlock 对完整 8 字节异或。
+- 校验失败解密返回 -1（损坏块已验证被拒绝）。
+- 尾块 1..7 字节使用显式初始化的完整 8 字节缓冲，有效长度单独记录。
+
+六、发现的差异 / 注意事项
+------------------------
+1. XOR 密钥位宽：夹具 XOR 密钥取 16 位（0x1234/BCEF/55AA/0FF0）。调试阶段观察到：
+   打包仅保留 18 bit，若 XOR 密钥高 16 位非零，回绕后高位无法还原，该移植件无法自洽。
+   公开资料同样指出真实密钥“基本只用 16 位”。联机密钥行为需在真机上用真实夹具复核。
+2. 校验和覆盖范围：仓库源码对完整 8 字节异或；OpenMU 上游参考实现只覆盖有效长度字节。
+   本夹具按仓库源码语义实现，两者在尾块上结论可能不同，记录为源码差异。
+3. 解密链路：仓库 DecryptBlock 链路反序还原与 OpenMU 参考实现一致。
+4. 未读取、复制、打印或上传 Enc1.dat/Dec1.dat/Enc2.dat/Dec2.dat；夹具密钥为纯合成。
+
+七、明确区分：已验证 / 未验证
+----------------------------
+已验证（算法层，离线）：
+- 合成夹具下 C++ oracle 编译通过、12 向量加解密通过、损坏块拒绝通过。
+- C++ 与独立参考模型 11 字节密文逐字节一致。
+
+未验证（禁止表述为已通过）：
+- C# 工程编译与运行（缺 SDK，NOT RUN）。
+- 跨语言双向解密（C++↔C#）。
+- 真实发送路径（SendPacket 未初始化缓冲，见 send-path-risk.txt）。
+- 真实 C3/C4 联机协议兼容性；未启动客户端/服务端，未发网络包。
+
+八、下一步建议（在 Windows PC 上）
+---------------------------------
+1. 复核本机环境（Windows 版本、cl.exe/dotnet/PowerShell），回填 environment.txt。
+2. 安装 .NET SDK（如本机已具备），在 CSharp/SimpleModulusPort 执行 `dotnet run`，
+   把 C# 日志放到 Results/csharp-test.log。
+3. 追加跨语言比对：C# 密文与 cpp-test.log 逐字节对照；做 C#→C++、C++→C# 双向解密。
+4. 如需评估真实发送路径，在受控调试构建中记录 EncryptBlock 实际读取的 8 字节缓冲，
+   不要在正式构建中转储栈内存。

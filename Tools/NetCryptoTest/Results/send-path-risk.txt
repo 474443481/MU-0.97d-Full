@@ -1,0 +1,57 @@
+NET-04 第四步：短尾块与真实发送路径风险核查（离线源码分析）
+==============================================================
+分析对象（只读，未改动）：
+- Source/Client/Main/src/Net/wsclientinline.h  SendPacket(), 行 43-92
+- Source/Client/Main/src/Net/StreamPacketEngine.h CStreamPacketEngine, 行 31-137
+- 案例宏：SendRequestTradeExit()，wsclientinline.h 行 110-115（C1 03 3D，加密发送）
+
+一、C1 03 3D 案例的字节流推演
+------------------------------
+CStreamPacketEngine.Init(0xC1, 0x3D) 组装出的原始包：
+  偏移 0x00 = 0xC1（包类型）
+  偏移 0x01 = 0x03（C1 单字节长度）
+  偏移 0x02 = 0x3D（命令）
+  长度 len = 3，随后 spe.Send(TRUE) → SendPacket(buf, 3, TRUE)。
+
+进入 SendPacket（bEncrypt = TRUE）后，按源码顺序：
+1. 本地栈缓冲 BYTE byBuffer[MAX_SPE_BUFFERSIZE_]（1024 字节），**整体未清零**。
+2. memcpy(byBuffer, buf, 3)：复制原始 3 字节。
+3. byBuffer[3] = rand() % 256：随机字节写入原始包末尾偏移 3。
+4. iSkip = (byBuffer[0] == 0xC1) ? 2 : 3 → 0xC1 分支，iSkip = 2。
+5. byBuffer[iSkip-1] = g_byPacketSerialSend++：序列号写入偏移 1；随后 --iSkip，iSkip = 1。
+6. 加密调用：g_SimpleModulusCS.Encrypt(NULL, byBuffer + 1, len - iSkip)
+   以及 Encrypt(bc.byBuffer, byBuffer + 1, len - iSkip)。
+   - 序列号位于偏移 1。
+   - 实际加密起点 = 偏移 1。
+   - Encrypt() 传入长度 = len - iSkip = 2。
+   - EncryptBlock 每个块固定读取完整 8 字节（见 SimpleModulus.cpp EncryptBlock）。
+
+二、必须区分的几个长度（不要混淆）
+--------------------------------
+- 逻辑包长度：3（C1 + 长度字节 + 命令）。
+- 插入序列号后的输入长度：2（序列号 + 0x3D）。
+- 随机字节位置：原始包末尾偏移 3（位于加密块的第 2 个有效字节之后）。
+- Encrypt() 传入长度：2。
+- EncryptBlock() 实际读取：完整 8 字节（偏移 1..7）。
+
+三、未初始化缓冲风险（源码事实）
+------------------------------
+- byBuffer 是 SendPacket 的局部 BYTE[1024]，源码中没有 ZeroMemory / memset 清零。
+- 本案例 EncryptBlock 读取偏移 1..7：偏移 1=序列号，偏移 2=0x3D，偏移 3=随机字节；
+  偏移 4..7 在这段代码路径中**没有被初始化**（栈上残留值）。
+- 这些未初始化字节会参与该块的 checksum（EncryptBlock 对完整 8 字节异或，
+  见 SimpleModulus.cpp 行 148-152）和 WORD 还原。
+- 本次离线分析没有读取、转储或记录任何栈内存内容；后续调试也不应在正式构建中泄露。
+
+四、结论与边界
+--------------
+1. 算法层测试夹具（TestVectors/algorithm-vectors.json）对尾块使用**显式初始化**的
+   完整 8 字节缓冲区（剩余字节固定填 0xAA），并记录有效长度。这只是算法对照夹具，
+   **不能代表原版发送路径的实际缓冲状态**。
+2. 人为补零/填值后的发送结果，不得标记为原版行为。
+3. 发送路径兼容性不能仅凭确定性算法向量证明。要确认原版行为，需要：
+   a. 在受控调试构建中记录 EncryptBlock 实际读取的 8 字节缓冲内容（含偏移 4..7）；或
+   b. 在受控测试构建中主动初始化填充该缓冲，并在隔离环境确认服务端接受；
+   c. 以上结果与真实服务端交互一并记录后，才可以评估发送路径兼容性。
+4. 本步骤未启动真实客户端/服务端，未发出任何网络包，未读取真实 Enc1.dat/Dec1.dat/
+   Enc2.dat/Dec2.dat。
