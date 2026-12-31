@@ -34,18 +34,19 @@ NetCryptoTest/
     parity-report.txt           比对报告（已验证 / 未验证）
     send-path-risk.txt          发送路径未初始化缓冲风险分析
     c3-offline-check.txt        C3/C4 外层封包离线核对
-  scripts/run_linux.sh          本机一键流水线（C++ + Python；C# 步骤见下）
+  scripts/run_linux.sh          本机一键流水线（夹具 → C++ → Python → C# → 跨语言比对）
 ```
 
 ## 本机复现（Linux 沙箱已验证）
 
 ```bash
-bash scripts/run_linux.sh          # C++ oracle + Python 参考模型 + 比对
-# C# 端口（需 .NET SDK 8.x）：
-cd CSharp/SimpleModulusPort && dotnet run -- ../../TestVectors/vectors.txt
+# 可选：安装 .NET SDK 8.x 后，脚本自动编译运行 C# 并做跨语言比对；
+# 检测不到 dotnet 时自动跳过 C# / 跨语言阶段。
+bash scripts/run_linux.sh
 ```
 
-流水线：生成夹具 → g++ 编译 oracle → 运行 oracle → 运行参考模型 → 逐字节比对。
+流水线：生成夹具 → g++ 编译 oracle → 运行 oracle → 运行参考模型并逐字节比对
+→ 编译运行 C# 端口 → 三方密文比对 + C++↔C# 双向解密交换。
 当前结果：C++ 13/13、C# 13/13；三方密文 12/12 MATCH；C++↔C# 双向解密 12/12。
 
 ## 已完成项
