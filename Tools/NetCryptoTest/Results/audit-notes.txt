@@ -1,0 +1,44 @@
+NET-04 补充源码核对记录（离线，无网络/无联机）
+==============================================
+核对对象（只读）：
+- Source/Client/Main/src/Net/SimpleModulus.cpp/.h   客户端加解密与 LoadKey
+- Source/MuServer/gameserver/GameServer/Source/SimpleModulus.h + .lib  服务端
+- Source/Client/Main/src/Net/StreamPacketEngine.h  明文包组装引擎
+- Source/Client/Main/src/WSclient.cpp  接收分发 ProtocolRecvDispatch
+
+一、密钥文件 LoadKey 框架（离线参考模型已复核，见 keyload-check.log）
+------------------------------------------------------------------
+- 打包头 6 字节：u16 m_sID、u32 m_iSize（#pragma pack(1)）。
+- 大小 = 在场字段数 × 16 + 6；字段顺序 modulus、enc、dec、xor。
+- 落盘 DWORD = 明文 DWORD XOR s_dwSaveLoadXOR[i]（0x3F08A79B / 0xE25CC287 /
+  0x93D27AB9 / 0x20DEA7BF）。
+- Enc1（CS）在场字段 mod、enc、xor；Dec2（SC）在场字段 mod、dec、xor。
+- 参考模型对两种合成 chunk 往返解码一致；错误 chunk id、错误大小、截断、
+  字段错位均被识别（KEYLOAD total=6 fails=0）。
+- 注意：本工程 oracle 通过 SetKeys 直接注入合成密钥，绕过了 LoadKey 文件解析；
+  上述解析框架由独立参考模型复核，未在真实 Enc/Dec.dat 上运行。
+
+二、服务端 SimpleModulus 主体：NOT VERIFIED
+-------------------------------------------
+- 服务端仅随仓库提供 SimpleModulus.h（类声明，块宽 8/4/11 与客户端一致）和
+  预编译 SimpleModulus.lib；Encrypt/Decrypt/EncryptBlock/DecryptBlock 函数体
+  不在本源码树内，无法与客户端 .cpp 逐行对照。
+- ProtocolAttack.cpp 中服务端 g_SimpleModulusSC.Encrypt 调用段已被注释，
+  当前 DataSend 直发；服务端实际联机加密路径未在源码中观察到。
+- 结论：服务端加解密一致性离线不可验证，标记 NOT VERIFIED，不据此推断联机兼容。
+
+三、明文包组装引擎 XorData 层：接收反序未观察到
+----------------------------------------------
+- CStreamPacketEngine.Init 用 bXor=FALSE 写入类型/长度/包头指令；后续
+  AddData（`spe <<`、AddNullData）默认 bXor=TRUE，按
+  buf[i] ^= buf[i-1] ^ filter[i%32] 做链式 32 字节 XOR 过滤。
+- 本源码树的接收分发（WSclient.cpp ProtocolRecvDispatch）在 SimpleModulus
+  解密后直接按 HeadCode 分发，未观察到对应的 XorData 反序步骤；该层的接收
+  反序实现不在此仓库移植范围内，标记 NOT OBSERVED。
+- 本工程封包框架用例（framing_check.py）在明文侧按源码语义直接组装，未复刻
+  该链式 XOR 过滤；如需覆盖该层，需先在接收侧定位反序实现。
+
+四、边界
+--------
+- 未读取、复制、上传 Enc1.dat/Dec1.dat/Enc2.dat/Dec2.dat；未启动客户端/服务端，
+  未发出任何网络包。

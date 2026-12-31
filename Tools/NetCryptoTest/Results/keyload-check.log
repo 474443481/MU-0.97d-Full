@@ -1,0 +1,7 @@
+RESULT name=K-ENC1 status=PASS fields=mod,enc,xor size=54
+RESULT name=K-DEC2 status=PASS fields=mod,dec,xor size=54
+RESULT name=K-ID status=PASS chunk id=0x1111
+RESULT name=K-SIZE status=PASS declared size=1
+RESULT name=K-TRUNC status=PASS blob cut 3 bytes
+RESULT name=K-FIELD status=PASS field selection misaligned, decoded dec != fixture
+KEYLOAD total=6 fails=0
