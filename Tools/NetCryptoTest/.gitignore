@@ -6,3 +6,5 @@ Cpp/SimpleModulusOracle/oracle
 *.dll
 *.pdb
 *.exe
+__pycache__/
+*.pyc

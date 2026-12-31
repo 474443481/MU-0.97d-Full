@@ -1,0 +1,55 @@
+服务端 SimpleModulus.lib 静态审计（离线，只读，无链接/运行）
+=============================================================
+审计对象（只读，未修改）：
+  Source/MuServer/gameserver/GameServer/Source/SimpleModulus.lib
+  Source/MuServer/gameserver/GameServer/Source/SimpleModulus.h
+对照件：
+  Source/Client/Main/src/Net/SimpleModulus.cpp / .h（客户端，已逐行核对）
+
+一、文件格式（实际采集，file / objdump / nm）
+-------------------------------------------
+- 归档类型：current ar archive（MSVC COFF 成员归档）
+- 目标架构：pe-i386（32 位 x86），HAS_RELOC/HAS_LINENO/HAS_DEBUG/HAS_SYMS
+- 大小：10206 字节；成员：./Release/SimpleModulus.obj
+- 区段：.text / .data / .rdata / .bss（objdump -h 可见多个 .text 成员）
+- 工具：binutils objdump 11.x 可反汇编；nm -C 可读符号表。
+
+二、已定义符号（nm 采集，与 SimpleModulus.h 声明对照）
+-----------------------------------------------------
+公有（public）：
+  Encrypt / Decrypt / Init / LoadAllKey / LoadEncryptionKey /
+  LoadDecryptionKey / SaveAllKey / SaveEncryptionKey / SaveDecryptionKey
+保护（protected，客户端 .cpp 内同名）：
+  EncryptBlock / DecryptBlock / AddBits / Shift / GetByteOfBit /
+  LoadKey / SaveKey
+静态数据：
+  s_dwSaveLoadXOR（.data，4 个 DWORD）
+虚表：??_7CSimpleModulus@@6B@（.rdata）；构造/析构/析构释放器符号齐全。
+
+符号集合与客户端类声明一一对应，未发现缺失的公有方法。
+
+三、未定义外部引用（nm U 采集）
+------------------------------
+- operator new / operator delete（C++ 堆）
+- CreateFileA / CloseHandle / ReadFile / WriteFile（密钥文件 IO，对应
+  LoadKey/SaveKey 的文件读写路径）
+
+四、反汇编结构观察（objdump -d，非源码级比对）
+-------------------------------------------
+- EncryptBlock 函数体为真实机器码（非桩函数/非跳转 thunk）：
+  可见 4 次迭代循环，每轮 imul（乘加密钥）+ divl（取模余数），
+  余数存入临时缓冲，随后 XOR 与位打包；结构与客户端
+  EncryptBlock（4 WORD 模乘、取余、AddBits/Shift 编码）一致。
+- 该结构观察只证明“同构的模乘取余循环存在”，不证明每一位运算、
+  校验和覆盖、尾块长度处理与客户端逐位相同。
+
+五、离线闭环限制（NOT VERIFIED / NOT RUN，禁止表述为已通过）
+----------------------------------------------------------
+1. 服务端函数体不在源码树（仅 .lib 机器码 + .h 声明），无法与客户端
+   .cpp 逐行对照；算法行为一致性离线不可验证 → NOT VERIFIED。
+2. 本机为 Linux x86_64 + g++ 11.4，无 i386 PE/COFF 链接器与 MSVC
+   运行时；该 .lib 无法在本沙箱链接成可执行件做运行对照 → NOT RUN。
+3. 服务端联机加解密路径：ProtocolAttack.cpp 中 g_SimpleModulusSC.Encrypt
+   调用段已被注释；giocp.cpp 出站仅见 g_SimpleModulusSC.Encrypt 封装，
+   实际联机一致性需在受控环境与真实服务端交互后单独评估。
+4. 未读取、复制、上传任何真实 Enc/Dec.dat；未启动服务端、未发包。

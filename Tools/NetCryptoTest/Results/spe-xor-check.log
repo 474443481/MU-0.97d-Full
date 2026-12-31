@@ -1,0 +1,9 @@
+RESULT name=X-C1-BODY status=PASS status=0 len=11 body=1122334455667788
+RESULT name=X-C1-MULTI status=PASS status=0 chunks=4+5 boundary-recurrence=ok
+RESULT name=X-C2-BODY status=PASS status=0 len=16 body=12B
+RESULT name=X-FILTER-WRAP status=PASS status=0 body=40B filter-idx-wrap=ok
+RESULT name=X-BAD-TYPE status=PASS status=1 expected=1
+RESULT name=X-INCOMPLETE status=PASS status=2 expected=2
+RESULT name=X-FILTER-MATCH status=PASS filter=32 bytes shared by StreamPacketEngine.h / Spe.h
+NOTE C2 size endianness: client End() writes WORD little-endian; server ExtractPacket reads C2 big-endian. Wire compatibility NOT VERIFIED.
+SPE-XOR total=7 fails=0

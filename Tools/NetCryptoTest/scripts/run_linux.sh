@@ -4,21 +4,21 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-echo "[1/5] regenerate synthetic fixtures (keys + vectors)"
+echo "[1/8] regenerate synthetic fixtures (keys + vectors)"
 python3 Reference/gen_fixture.py
 
-echo "[2/5] build C++ oracle"
+echo "[2/8] build C++ oracle"
 g++ -std=c++17 -O2 -Wall -Wextra -o Cpp/SimpleModulusOracle/oracle \
     Cpp/SimpleModulusOracle/SimpleModulusOracle.cpp Cpp/SimpleModulusOracle/main.cpp
 
-echo "[3/5] run C++ oracle vs vectors"
+echo "[3/8] run C++ oracle vs vectors"
 ./Cpp/SimpleModulusOracle/oracle TestVectors/vectors.txt | tee Results/cpp-test.log
 
-echo "[4/5] run OpenMU reference + C++ vs reference compare"
+echo "[4/8] run OpenMU reference + C++ vs reference compare"
 python3 Reference/reference_openmu.py | tee Results/python-parity.log
 python3 Reference/compare_cipher.py | tee Results/parity-compare.log
 
-echo "[5/5] C# build/run + cross-language C++<->C# check"
+echo "[5/8] C# build/run + cross-language C++<->C# check"
 if command -v dotnet >/dev/null 2>&1 || [ -n "${DOTNET_ROOT:-}" -a -x "$DOTNET_ROOT/dotnet" ]; then
     (cd CSharp/SimpleModulusPort && dotnet build -v q)
     (cd CSharp/SimpleModulusPort && dotnet run --no-build -- ../../TestVectors/vectors.txt) \
@@ -29,8 +29,11 @@ else
     echo "dotnet not found; skip C# / cross-language stage"
 fi
 
-echo "[6/6] packet framing check (reference model: C3/C4 envelope, serial, size)"
+echo "[6/8] packet framing check (reference model: C3/C4 envelope, serial, size)"
 python3 Reference/framing_check.py | tee Results/framing-check.log
 
-echo "[7/7] key-file chunk parser check (reference model: LoadKey id/size/fields)"
+echo "[7/8] key-file chunk parser check (reference model: LoadKey id/size/fields)"
 python3 Reference/keyload_check.py | tee Results/keyload-check.log
+
+echo "[8/8] SPE chained-XOR assembly/extract check (reference model: StreamPacketEngine/Spe)"
+python3 Reference/spe_xor_check.py | tee Results/spe-xor-check.log
