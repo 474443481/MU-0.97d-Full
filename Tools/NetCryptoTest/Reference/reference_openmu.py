@@ -110,6 +110,29 @@ class Ref:
         encoder_shift(out, 0x48, (checksum << 8) | size, 0x00, 0x10)
         return bytes(out)
 
+    def encrypt_stream(self, data: bytes, valid_len: int):
+        """Multi-block framing mirroring original Encrypt(). data is an 8-aligned
+        buffer (final block padded with deterministic bytes); returns cipher bytes."""
+        out = bytearray()
+        for i in range(0, len(data), 8):
+            block = data[i:i + 8]
+            nsize = min(8, valid_len - i)
+            out += self.encrypt_block(block, nsize)
+        return bytes(out)
+
+    def decrypt_stream(self, ct: bytes):
+        """Multi-block framing mirroring original Decrypt(). Returns (plain, total_len)
+        or (None, -1) when any block fails checksum."""
+        plain = bytearray()
+        total = 0
+        for i in range(0, len(ct), 11):
+            pt, dl = self.decrypt_block(ct[i:i + 11])
+            if dl < 0:
+                return None, -1
+            plain += pt
+            total += dl
+        return bytes(plain), total
+
     def decrypt_block(self, ct: bytes):
         ring = [0] * 4
         for idx, (out_off, src_off, length) in enumerate(DEC_FIELDS):
