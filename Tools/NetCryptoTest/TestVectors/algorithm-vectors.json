@@ -1,0 +1,91 @@
+{
+  "note": "Synthetic fixture keys and plaintexts for NET-04 algorithm parity only.",
+  "keys": {
+    "modulus": [
+      65537,
+      65539,
+      65543,
+      65557
+    ],
+    "enc": [
+      3,
+      5,
+      7,
+      11
+    ],
+    "dec": [
+      21846,
+      13108,
+      28090,
+      23839
+    ],
+    "xor": [
+      4660,
+      48367,
+      21930,
+      4080
+    ]
+  },
+  "vectors": [
+    {
+      "name": "V1-FIXED",
+      "plain": "1122334455667788",
+      "len": 8
+    },
+    {
+      "name": "V2-ZERO",
+      "plain": "0000000000000000",
+      "len": 8
+    },
+    {
+      "name": "V3-FF",
+      "plain": "FFFFFFFFFFFFFFFF",
+      "len": 8
+    },
+    {
+      "name": "V4-ASC",
+      "plain": "0001020304050607",
+      "len": 8
+    },
+    {
+      "name": "V5-DESC",
+      "plain": "0706050403020100",
+      "len": 8
+    },
+    {
+      "name": "TAIL-1",
+      "plain": "01AAAAAAAAAAAAAA",
+      "len": 1
+    },
+    {
+      "name": "TAIL-2",
+      "plain": "0102AAAAAAAAAAAA",
+      "len": 2
+    },
+    {
+      "name": "TAIL-3",
+      "plain": "010203AAAAAAAAAA",
+      "len": 3
+    },
+    {
+      "name": "TAIL-4",
+      "plain": "01020304AAAAAAAA",
+      "len": 4
+    },
+    {
+      "name": "TAIL-5",
+      "plain": "0102030405AAAAAA",
+      "len": 5
+    },
+    {
+      "name": "TAIL-6",
+      "plain": "010203040506AAAA",
+      "len": 6
+    },
+    {
+      "name": "TAIL-7",
+      "plain": "01020304050607AA",
+      "len": 7
+    }
+  ]
+}
