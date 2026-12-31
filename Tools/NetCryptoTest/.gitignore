@@ -8,3 +8,4 @@ Cpp/SimpleModulusOracle/oracle
 *.exe
 __pycache__/
 *.pyc
+*.obj

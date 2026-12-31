@@ -68,3 +68,38 @@
    调用段已被注释；giocp.cpp 出站仅见 g_SimpleModulusSC.Encrypt 封装，
    实际联机一致性需在受控环境与真实服务端交互后单独评估。
 4. 未读取、复制、上传任何真实 Enc/Dec.dat；未启动服务端、未发包。
+
+七、Windows 端补充实测（2026-12-31，本机 MSVC 19.44 x86 —— 覆盖第六节第 2 条）
+-----------------------------------------------------------------------------
+第六节第 2 条写的是「Linux 沙箱无法链接 i386 PE 库 → NOT RUN」。
+本次在用户 Windows PC 上实际完成了链接与运行，结论更新如下：
+
+1) 链接
+   cl(x86, vcvars32) + SimpleModulus.lib 首次链接：
+     LINK : fatal error LNK1104: 无法打开文件“LIBC.lib”
+     原因：该 2002 年库的 .drectve 段声明默认库 LIBC（VC6 静态 CRT），
+           现代 Visual Studio 已不再提供该库。
+   加 /link /NODEFAULTLIB:LIBC 后链接成功，探针程序正常运行。
+   证据：Results/windows/server-lib-link-windows.log
+
+2) 固定夹具密文对照（探针以子类访问 protected 成员注入合成密钥，
+   不修改服务端任何源码）
+   单块 5 条 + 多块 3 条，共 8/8 密文与 C++ oracle / 参考模型逐字节一致，
+   往返解密明文与有效长度全对（LIBSUMMARY pass=8 fail=0）。
+   证据：Results/windows/server-lib-vectors-windows.log
+
+3) 随机模糊对照（Reference/fuzz_parity.py，seed=20261231，180 例：
+   150 条随机单块 + 30 条随机多块，padding 字节也是随机值）
+   服务端 .lib：180/180 密文逐字节一致，declen 全部正确
+   C++ oracle：180/180     C# 端口：180/180
+   证据：Results/windows/fuzz-parity.log
+
+4) 结论调整（严格区分范围）
+   由「.lib 函数体行为一致性 NOT VERIFIED / NOT RUN」
+   调整为「在合成密钥夹具 + 单块与多块路径上，.lib 与 C++/C#/参考模型
+   逐字节一致（8 固定 + 180 随机）」。
+   仍然 NOT VERIFIED 的部分（不得写成已通过）：
+   - 真实 Enc1.dat/Dec1.dat/Enc2.dat/Dec2.dat 密钥下的行为（本次一律未读取）；
+   - .lib 与 gameserver 收发路径（giocp.cpp / ProtocolRecvDispatch）的组合；
+   - 真实 C3/C4 联机协议兼容性；
+   - 客户端 SendPacket 未初始化尾块在真实构建中的实际内容。

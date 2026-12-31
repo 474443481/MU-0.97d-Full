@@ -25,6 +25,7 @@ KEYLOAD chunk 解析            9/9 PASS       6/6 PASS（脚本只有6条）   
 SPE 链式 XOR                  8/8 PASS       7/7 PASS（脚本只有7条）   部分：见问题2
 INTEGRATION 端到端            4/4 PASS       4/4 PASS                通过
 服务端 SimpleModulus.lib      NOT RUN        链接+8/8 密文一致         额外完成（原计划 TODO）
+四方随机模糊（含 .lib）        —             180/180 逐字节一致        额外完成
 真实 C3/C4 联机协议兼容       —              NOT VERIFIED             未验证
 
 关键点：所有“通过”的项目都是逐字节比对密文，不是只比长度或部分字段。
@@ -85,6 +86,8 @@ INTEGRATION 端到端            4/4 PASS       4/4 PASS                通过
 17 probe.exe                                                          0    同上日志（构造/Init/Encrypt 调用成功）
 18 cl (x86) probe_lib_vectors.cpp + lib                               0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\server-lib-vectors-windows.log
 19 probe_lib_vectors.exe                                              0    同上日志  LIBSUMMARY pass=8 fail=0
+20 python Reference\fuzz_parity.py                                     0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\fuzz-parity.log
+                                                                           FUZZ total=180 fails=0 engines=3
 
 说明：第 02 步是“绝不修改源码”的真实编译结果，必须先跑一次才算诚实。
 第 04 步之后所有结果都建立在“第 06 节的一字符还原”之上，已在报告中标注。
@@ -176,10 +179,14 @@ ROLLBACK    : cd D:\123\0.97 && git checkout -- Tools/NetCryptoTest/Cpp/SimpleMo
 
 新增文件（均为测试产物，未触碰游戏代码）：
   Tools/NetCryptoTest/server-lib-probe/probe.cpp
-  Tools/NetCryptoTest/server-lib-probe/probe_lib_vectors.cpp
+  Tools/NetCryptoTest/server-lib-probe/probe_lib_vectors.cpp（含 --stream 模式）
+  Tools/NetCryptoTest/Reference/fuzz_parity.py（四方随机模糊比对）
   Tools/NetCryptoTest/Results/environment-windows.txt
   Tools/NetCryptoTest/Results/windows/  （本机全部实跑日志）
   Tools/NetCryptoTest/Results/windows-reproduction-report.txt（本文件）
+修改文件：
+  Tools/NetCryptoTest/Results/server-lib-audit.txt 追加「七、Windows 端补充实测」，
+  把第六节第 2 条的「NOT RUN」更新为已链接+已实跑（原内容保留，不删改）。
 
 
 七、服务端 SimpleModulus.lib 审计（原任务标 NOT RUN，本机完成了）
@@ -206,6 +213,21 @@ SHA256：E16F5E13C5F473E9C24953ECC3BC92C10620D47AA450F4526366D8BD04C523DE
   → 结论：服务端预编译库的算法函数体与仓库里的 SimpleModulus.cpp 移植版、
      C# 端口、Python 参考模型在单块与多块两条路径上一致（合成夹具范围内）。
   仍未验证：.lib 与 gameserver 其它模块（giocp 收发、C3/C4 分支）的真实组合。
+
+7.1 四方随机模糊比对（Reference/fuzz_parity.py，新增）
+  seed=20261231，180 例：150 条随机单块（有效长度 1..8，8 字节缓冲全随机）
+  + 30 条随机多块（16/24/32 字节缓冲，尾块有效长度随机，padding 字节也是随机值）。
+  每例都要求 密文字节串完全相同 且 declen == 有效长度 且 status=PASS。
+    C++ oracle   180/180
+    C# 端口      180/180
+    服务端 .lib  180/180
+    Python 参考  作为基准（基准自洽：解密回原文与本例长度）
+  FUZZ total=180 fails=0 engines=3
+  日志：D:\123\0.97\Tools\NetCryptoTest\Results\windows\fuzz-parity.log
+  意义：把“12 个手挑向量”扩到 180 个随机样本，且四方逐字节一致；
+  同时说明尾块 padding 内容任意时四个实现仍能还原正确有效长度
+  （即 checksum/length 编码对尾块任意字节是自洽的），
+  但这不等于原版客户端未初始化栈内存的发送行为是安全的。
 
 
 八、仍未验证（NOT VERIFIED，不得写成已通过）

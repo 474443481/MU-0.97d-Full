@@ -1,0 +1,7 @@
+FUZZ seed=20261231 single=150 multi=30 total=180
+FUZZ engines=cpp,cs,lib
+FUZZ engine=cpp matched=180/180
+FUZZ engine=cs matched=180/180
+FUZZ engine=lib matched=180/180
+FUZZ total=180 fails=0 engines=3
+NOTE offline algorithm-level only; synthetic keys; live C3/C4 protocol NOT VERIFIED.

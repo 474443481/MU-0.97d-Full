@@ -1,7 +1,11 @@
 // server-lib-vectors: algorithm-level audit of the prebuilt server library.
 // Feeds the SAME synthetic key fixture used by the oracle/C#/reference tests into
-// SimpleModulus.lib's own Encrypt/Decrypt and prints the 11-byte ciphertext, so it
-// can be compared byte-for-byte with Results/cpp-test.log.
+// SimpleModulus.lib's own Encrypt/Decrypt.
+//
+// Usage:
+//   probe_lib_vectors.exe                         -> fixed 5 single-block + 3 stream cases
+//   probe_lib_vectors.exe --stream <HEX> <len>    -> one case, same output format as
+//                                                    oracle.exe / C# Program.cs --stream
 //
 // Boundaries:
 //   - Synthetic keys only (values below are the generated fixture, not Enc1/Dec1/etc).
@@ -9,6 +13,8 @@
 //   - Header referenced read-only; no server source modified.
 #include <windows.h>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "SimpleModulus.h"
 
 class KeyedSimpleModulus : public CSimpleModulus
@@ -27,19 +33,19 @@ public:
     }
 };
 
+// Same synthetic fixture as Cpp/SimpleModulusOracle/synthetic_keys.h
+static const DWORD kMod[4] = { 0x00010001UL, 0x00010003UL, 0x00010007UL, 0x00010015UL };
+static const DWORD kEnc[4] = { 0x00000003UL, 0x00000005UL, 0x00000007UL, 0x0000000BUL };
+static const DWORD kDec[4] = { 0x00005556UL, 0x00003334UL, 0x00006DBAUL, 0x00005D1FUL };
+static const DWORD kXor[4] = { 0x00001234UL, 0x0000BCEFUL, 0x000055AAUL, 0x00000FF0UL };
+
 struct Vec { const char* name; unsigned char plain[8]; int len; };
 
-int main()
+static int run_fixed()
 {
     KeyedSimpleModulus sm;
     sm.Init();
-
-    // Same synthetic fixture as Cpp/SimpleModulusOracle/synthetic_keys.h
-    static const DWORD mod[4] = { 0x00010001UL, 0x00010003UL, 0x00010007UL, 0x00010015UL };
-    static const DWORD enc[4] = { 0x00000003UL, 0x00000005UL, 0x00000007UL, 0x0000000BUL };
-    static const DWORD dec[4] = { 0x00005556UL, 0x00003334UL, 0x00006DBAUL, 0x00005D1FUL };
-    static const DWORD xork[4] = { 0x00001234UL, 0x0000BCEFUL, 0x000055AAUL, 0x00000FF0UL };
-    sm.SetKeys(mod, enc, dec, xork);
+    sm.SetKeys(kMod, kEnc, kDec, kXor);
 
     Vec vecs[] = {
         { "V1-FIXED", { 0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88 }, 8 },
@@ -104,4 +110,46 @@ int main()
 
     printf("LIBSUMMARY pass=%d fail=%d\n", pass, fail);
     return fail == 0 ? 0 : 1;
+}
+
+static int run_stream(const char* hx, int validLen)
+{
+    KeyedSimpleModulus sm;
+    sm.Init();
+    sm.SetKeys(kMod, kEnc, kDec, kXor);
+
+    int n = (int)(strlen(hx) / 2);
+    if (n > 64 || n % 8 != 0) { printf("FATAL bad buffer n=%d\n", n); return 2; }
+
+    unsigned char src[64];
+    memset(src, 0, sizeof(src));
+    for (int i = 0; i < n; ++i)
+    {
+        unsigned int b = 0;
+        sscanf(hx + 2 * i, "%02X", &b);
+        src[i] = (unsigned char)b;
+    }
+
+    unsigned char ct[128];
+    unsigned char pt[128];
+    memset(ct, 0, sizeof(ct));
+    memset(pt, 0, sizeof(pt));
+
+    int encSize = sm.Encrypt(ct, src, validLen);
+    int decLen = sm.Decrypt(pt, ct, encSize);
+    bool ok = (decLen == validLen) && (memcmp(pt, src, n) == 0);
+
+    printf("STREAM plain=%s len=%d cipher=", hx, validLen);
+    for (int i = 0; i < encSize; ++i) printf("%02X", ct[i]);
+    printf(" dec=");
+    for (int i = 0; i < n; ++i) printf("%02X", pt[i]);
+    printf(" declen=%d status=%s\n", decLen, ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+int main(int argc, char** argv)
+{
+    if (argc >= 4 && strcmp(argv[1], "--stream") == 0)
+        return run_stream(argv[2], atoi(argv[3]));
+    return run_fixed();
 }
