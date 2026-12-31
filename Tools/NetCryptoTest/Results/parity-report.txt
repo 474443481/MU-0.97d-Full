@@ -10,7 +10,7 @@ NET-04 算法层比对报告（parity-report）
 - OS: Ubuntu 22.04.5 LTS, x86_64
 - Git: 2.34.1
 - C++: g++ 11.4.0（cl.exe / clang 不存在）
-- .NET SDK: 缺失（dotnet 不存在，未安装）
+- .NET SDK: 8.0.428（运行时 8.0.34，用户目录免 root 安装）
 - Python: 3.12.11（仅参考模型与夹具生成）
 - 完整盘点见 Results/environment.txt
 
@@ -40,6 +40,15 @@ NET-04 算法层比对报告（parity-report）
    退出码：0（COMPARE total=12 fails=0）
    完整日志：Results/parity-compare.log
 
+6. 编译并运行 C# 端口（.NET SDK 8.0.428）
+   cd CSharp/SimpleModulusPort && dotnet build && dotnet run -- ../../TestVectors/vectors.txt
+   退出码：0（SUMMARY pass=13 fail=0）
+   完整日志：Results/csharp-test.log
+
+7. 三方密文比对 + 跨语言双向解密交换
+   三方密文：C# / C++ / Python 参考模型逐字节对照（csharp-parity-compare.log，total=12 fails=0）
+   双向解密：C++ 密文送 C# 解密、C# 密文送 C++ 解密（cross-language-decrypt.log，total=12 fails=0）
+
 三、固定向量结果（C++ oracle）
 -----------------------------
 向量        明文(HEX)                          有效长度  状态
@@ -67,10 +76,12 @@ V1-CORRUPT 翻转密文第 6 字节，解密返回 -1         -        CHECKSUM-
   V3-FF    EE6836AEC111502FD0CDF8
   TAIL-1   9C0022B883C7B319286F53
 
-双向解密（本机 oracle 内）：
+双向解密（本机三引擎，已验证）：
 - C++ 加密 → C++ 解密：12/12 成功，有效长度还原正确。
-- C# 加密 → C# 解密：NOT RUN（本机无 dotnet SDK）。
-- C++ 加密 → C# 解密 / C# 加密 → C++ 解密：NOT RUN（待 C# 编译后执行）。
+- C# 加密 → C# 解密：12/12 成功（csharp-test.log，pass=13 含损坏块拒绝）。
+- C++ 密文 → C# 解密：12/12 还原明文与有效长度（cross-language-decrypt.log）。
+- C# 密文 → C++ 解密：12/12 还原明文与有效长度（cross-language-decrypt.log）。
+- 三方 11 字节密文逐字节一致（csharp-parity-compare.log，fails=0）。
 
 五、算法核对结论（依据仓库 SimpleModulus.cpp/.h）
 -----------------------------------------------
@@ -97,18 +108,16 @@ V1-CORRUPT 翻转密文第 6 字节，解密返回 -1         -        CHECKSUM-
 已验证（算法层，离线）：
 - 合成夹具下 C++ oracle 编译通过、12 向量加解密通过、损坏块拒绝通过。
 - C++ 与独立参考模型 11 字节密文逐字节一致。
+- C# 工程在 .NET SDK 8.0.428 下编译运行通过（13/13）。
+- 跨语言双向解密（C++↔C#）：两个方向各 12/12 还原明文与长度；三方密文逐字节一致。
 
 未验证（禁止表述为已通过）：
-- C# 工程编译与运行（缺 SDK，NOT RUN）。
-- 跨语言双向解密（C++↔C#）。
 - 真实发送路径（SendPacket 未初始化缓冲，见 send-path-risk.txt）。
 - 真实 C3/C4 联机协议兼容性；未启动客户端/服务端，未发网络包。
 
-八、下一步建议（在 Windows PC 上）
+八、后续建议（真机/受控构建）
 ---------------------------------
-1. 复核本机环境（Windows 版本、cl.exe/dotnet/PowerShell），回填 environment.txt。
-2. 安装 .NET SDK（如本机已具备），在 CSharp/SimpleModulusPort 执行 `dotnet run`，
-   把 C# 日志放到 Results/csharp-test.log。
-3. 追加跨语言比对：C# 密文与 cpp-test.log 逐字节对照；做 C#→C++、C++→C# 双向解密。
-4. 如需评估真实发送路径，在受控调试构建中记录 EncryptBlock 实际读取的 8 字节缓冲，
+1. 如需在 Windows PC 复现：安装 .NET SDK 8.x，把本目录拷入，`dotnet run` 即可复现 C# 与跨语言比对。
+2. 如需评估真实发送路径，在受控调试构建中记录 EncryptBlock 实际读取的 8 字节缓冲，
    不要在正式构建中转储栈内存。
+3. 真实 C3/C4 联机兼容性仍需在隔离测试环境与真实服务端交互后单独评估，本报告不据此推断。
