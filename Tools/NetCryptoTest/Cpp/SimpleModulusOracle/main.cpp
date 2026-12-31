@@ -2,6 +2,7 @@
 // byte-for-byte, and run one checksum-corruption rejection test.
 //
 // Usage: SimpleModulusOracle [vectors.txt]
+//        SimpleModulusOracle --decrypt <11-byte ciphertext hex>
 // Output: one RESULT line per vector, then a SUMMARY line.
 
 #include "SimpleModulusOracle.h"
@@ -50,6 +51,23 @@ int main(int argc, char** argv)
         { printf("FATAL dec[%d] is not modular inverse\n", i); return 2; }
     }
     printf("KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK\n");
+
+    // Cross-language mode: decrypt an externally supplied 11-byte ciphertext hex.
+    if (argc >= 3 && std::string(argv[1]) == "--decrypt")
+    {
+        const char* hx = argv[2];
+        BYTE ct[11];
+        for (int i = 0; i < 11; ++i)
+        {
+            unsigned int b; sscanf(hx + 2 * i, "%02X", &b); ct[i] = (BYTE)b;
+        }
+        BYTE pt[8]; memset(pt, 0, sizeof(pt));
+        int dl = oracle.Decrypt(pt, ct, 11);
+        printf("DECRYPT cipher=%s plain=", hx);
+        for (int i = 0; i < 8; ++i) printf("%02X", pt[i]);
+        printf(" declen=%d\n", dl);
+        return dl < 0 ? 1 : 0;
+    }
 
     std::vector<Vec> vecs;
     std::ifstream in(vecPath);
