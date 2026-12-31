@@ -1,0 +1,234 @@
+NET-04 MU 0.97d 网络加密 —— Windows 端本机复现报告
+=====================================================
+执行时间：2026-12-31 (UTC+8)
+主机：用户本机 Windows PC
+仓库：474443481/MU-0.97d-Full
+分支：net04-pc-crypto-test-artifacts
+HEAD：cab1f12 NET-04: remove probe file
+工作副本：D:\123\0.97（全新 clone，--single-branch）
+
+本报告只记录真实执行过的命令与真实输出。未执行的项目明确标注 NOT RUN。
+本机日志与分支已有的 Linux 基线日志分开存放：基线保留在 Results/，
+本次 Windows 实跑日志在 Results/windows/。
+
+
+一、结论速览
+------------
+项目                          目标(任务书)   本机实测                 判定
+C++ oracle 向量               13/13          13/13 PASS               通过
+C# 端口 向量                  13/13          13/13 PASS               通过
+三方密文（C++/C#/Python）     12/12 MATCH    12/12 MATCH              通过
+C++ <-> C# 双向解密           12/12          12/12 PASS               通过
+STREAM 多块分片              6/6 MATCH      3/3 MATCH（脚本只有3条）  部分：见问题2
+FRAMING C3/C4 封包           11/11 PASS     6/6 PASS（脚本只有6条）   部分：见问题2
+KEYLOAD chunk 解析            9/9 PASS       6/6 PASS（脚本只有6条）   部分：见问题2
+SPE 链式 XOR                  8/8 PASS       7/7 PASS（脚本只有7条）   部分：见问题2
+INTEGRATION 端到端            4/4 PASS       4/4 PASS                通过
+服务端 SimpleModulus.lib      NOT RUN        链接+8/8 密文一致         额外完成（原计划 TODO）
+真实 C3/C4 联机协议兼容       —              NOT VERIFIED             未验证
+
+关键点：所有“通过”的项目都是逐字节比对密文，不是只比长度或部分字段。
+
+
+二、环境盘点（见 Results/windows/environment-windows.txt）
+--------------------------------------------------------
+- Windows 10 专业版 10.0.19045，AMD64 (x64)，Xeon E5-2682 v4
+- Git 2.47.1.windows.1
+- PowerShell 7.6.4 (Core)
+- .NET SDK 10.0.302 / 10.0.204 / 9.0.316；运行时 9.0.18、10.0.8、10.0.10
+  → 未安装 .NET 8 运行时（C# 工程 TargetFramework=net8.0）
+- MSVC：VS2022 Community 17.14.47，cl 19.44.35230 (x64)；vcvars64/vcvars32 均在
+- Windows SDK 10 存在
+- g++ / gcc / cmake：NOT FOUND（未安装 MinGW 工具链）
+- Python 3.13.16（仅跑 Reference/ 参考模型与比对脚本）
+
+缺项处理：
+1) .NET 8 运行时缺失 → 未安装任何软件，改用 DOTNET_ROLL_FORWARD=LatestMajor
+   让 net8.0 程序在 10.0.10 运行时上运行（环境变量，不改工程文件、不改 PATH）。
+2) g++ 缺失 → 本机用 MSVC 编译 C++ oracle，未安装 MinGW。
+未安装软件、未修改系统 PATH、未修改任何系统配置。
+
+
+三、逐条命令 / 退出码 / 日志（完整报错见各日志文件）
+---------------------------------------------------
+#  命令                                                              退出码  日志（本机绝对路径）
+01 dotnet build -v m  (CSharp/SimpleModulusPort)                       0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\csharp-build-windows.log
+02 cl ... SimpleModulusOracle.cpp main.cpp  【HEAD 原样，不修改】       2    D:\123\0.97\Tools\NetCryptoTest\Results\windows\cpp-build-windows-asis.log
+                                                                           -> main.cpp(76): error C2059: 语法错误:“;”（见问题1）
+03 dotnet run --no-build  （无 roll-forward）                           —    报 "You must install or update .NET"，需 8.0.0
+04 cl ... /O2  【应用一字符还原后】                                     0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\cpp-build-windows.log
+05 oracle.exe TestVectors\vectors.txt                                  0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\cpp-test.log
+                                                                           SUMMARY pass=13 fail=0
+06 python Reference\reference_openmu.py                                0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\python-parity.log
+                                                                           OPENMU-REFERENCE fails=0
+07 python Reference\compare_cipher.py                                  0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\parity-compare.log
+                                                                           COMPARE total=12 fails=0
+08 dotnet run --no-build -- ../../TestVectors/vectors.txt              0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\csharp-test.log
+                                                                           SUMMARY pass=13 fail=0
+09 python Reference\cross_language_check.py                            0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\cross-language-check-windows.log
+                                                                           D:\123\0.97\Tools\NetCryptoTest\Results\windows\csharp-parity-compare.log
+                                                                           D:\123\0.97\Tools\NetCryptoTest\Results\windows\cross-language-decrypt.log
+                                                                           cross-language total=12 fails=0 / CROSS-LANGUAGE total=12 fails=0
+10 python Reference\stream_check.py                                    0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\stream-check.log
+                                                                           STREAM total=3 fails=0
+11 python Reference\framing_check.py                                   0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\framing-check.log
+                                                                           FRAMING total=6 fails=0
+12 python Reference\keyload_check.py                                   0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\keyload-check.log
+                                                                           KEYLOAD total=6 fails=0
+13 python Reference\spe_xor_check.py                                   0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\spe-xor-check.log
+                                                                           SPE-XOR total=7 fails=0
+14 python Reference\integration_check.py                               0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\integration-check.log
+                                                                           INTEGRATION total=4 fails=0
+15 cl (x86, probe.cpp) 首次链接                                        2    D:\123\0.97\Tools\NetCryptoTest\Results\windows\server-lib-link-windows.log
+                                                                           LINK : fatal error LNK1104: 无法打开文件“LIBC.lib”
+16 cl (x86) + /link /NODEFAULTLIB:LIBC                                 0    同上日志
+17 probe.exe                                                          0    同上日志（构造/Init/Encrypt 调用成功）
+18 cl (x86) probe_lib_vectors.cpp + lib                               0    D:\123\0.97\Tools\NetCryptoTest\Results\windows\server-lib-vectors-windows.log
+19 probe_lib_vectors.exe                                              0    同上日志  LIBSUMMARY pass=8 fail=0
+
+说明：第 02 步是“绝不修改源码”的真实编译结果，必须先跑一次才算诚实。
+第 04 步之后所有结果都建立在“第 06 节的一字符还原”之上，已在报告中标注。
+
+
+四、三方实现密文逐字节对照（同一份合成夹具）
+--------------------------------------------
+4.1 单块 12 个向量（有效长度 8/7/6/5/4/3/2/1 + 全零/全FF/升序/降序）
+    V1-FIXED 22890D4F0855B232144570
+    V2-ZERO  919003488B5E731260CDF8
+    V3-FF    EE6836AEC111502FD0CDF8
+    V4-ASC   878B2763C2C6936EBCCDF8
+    V5-DESC  94B806D800DE61ABE4CDF8
+    TAIL-1   9C0022B883C7B319286F53
+    TAIL-2   E9E01AB48D2902FDA4C4FB
+    TAIL-3   94E218B18FBB138D786C52
+    TAIL-4   928815D08BC6225D8CC5FC
+    TAIL-5   928836904466A381A06B53
+    TAIL-6   928809B10BFA43948CC4FF
+    TAIL-7   928809B10BE9B390706852
+    C++ / C# / Python 三份完全一致，12/12 MATCH，fails=0。
+
+4.2 损坏块拒绝：V1 密文第 5 字节异或 0xFF → C++ 与 C# 均返回 declen=-1
+    CHECKSUM-REJECTED，两边行为一致。
+
+4.3 多块分片（8 字节对齐缓冲 + 尾块 0xAA 填充）
+    M2-FULL  len=16  22890D4F0855B23214457034FB07A50B1E20CE28CDF8
+    M-TAIL4  len=12  22890D4F0855B232144570928815D08BC6225D8CC5FC
+    M-TAIL1  len=9   22890D4F0855B2321445709C0022B883C7B319286F53
+    C++ / C# / 参考模型 三份一致，3/3 MATCH。
+
+4.4 C++ <-> C# 双向解密：C++ 的密文送 C# 解、C# 的密文送 C++ 解，
+    12/12 均还原明文与有效长度。
+
+4.5 与本机 Linux 基线日志的对照（Results/windows/* vs Results/ 里分支自带日志）
+    csharp-test.log            IDENTICAL（SHA256 相同）
+    python-parity.log          IDENTICAL
+    parity-compare.log         IDENTICAL
+    csharp-parity-compare.log  IDENTICAL
+    cross-language-decrypt.log IDENTICAL
+    integration-check.log      IDENTICAL
+    cpp-test.log               仅 1 行路径分隔符差异（TestVectors\ vs TestVectors/），密文行完全相同
+    → 说明 Windows(MSVC x64) 与 Linux(g++ x64) 产出的密文逐字节一致。
+
+
+五、发现的三处不一致（重要，必须回传）
+--------------------------------------
+问题 1：HEAD 的 C++ driver 有语法错误，分支上“C++ 13/13”的日志无法由 HEAD 复现。
+  文件：Tools/NetCryptoTest/Cpp/SimpleModulusOracle/main.cpp 第 76 行
+  现状：return ok ? 0 : ;          （MSVC: error C2059 语法错误:“;”）
+  出处：提交 d72d46b「NET-04: restore intact C++ driver (fix ternary and comment)」
+        该提交信息声称“修复三元表达式”，实际把原本正确的 `: 1` 改成了 `: ;`，
+        同时把第 93 行原本错误的 `? 1 : ;` 改成 `? 1 : 0`。两行被互换了。
+  → 结论：HEAD 原样不可编译；分支里的 cpp-test.log（13/13）不可能是这份 HEAD 编出来的。
+
+问题 2：Results/ 里的 6/6、11/11、9/9、8/8 无法由 Reference/ 下的脚本复现。
+  提交 da571f0「refresh stream/framing/keyload/SPE check logs (6/6, 11/11, 9/9, 8/8)」
+  只改了 4 个 .log 文件，没有同步修改任何 .py。
+  当前脚本实际用例数：
+    stream_check.py        3 条（M2-FULL / M-TAIL4 / M-TAIL1）
+    framing_check.py       6 条
+    keyload_check.py       6 条（K-ENC1/K-DEC2/K-ID/K-SIZE/K-TRUNC/K-FIELD）
+    spe_xor_check.py       7 条
+  基线日志里多出来的用例（M2-RND1/M-RND2/M-RND3、F-SERIAL-SEQ/F-SERIAL-SKIP/
+  F-SERIAL-SEND/F-SIZE-ENC/F-SIZE-DEC、K-BUF-XOR/K-BUF-ENC/K-BUF-DEC、X-NULL）
+  在当前脚本里根本不存在，属于不可复现的数字。
+  → 任务书给的 6/6、11/11、9/9、8/8 就是这批不可复现日志的数字。
+    本机能复现的是 3/3、6/6、6/6、7/7，且全部 fails=0。
+
+问题 3：README.md 与 Results/ 日志自相矛盾。
+  README 第 61-63 行写的是「多块分片帧 3/3 MATCH；封包框架 6/6 PASS；
+  密钥文件解析框架 6/6 PASS；SPE 链式 XOR 7/7 PASS」，
+  与脚本实际一致，但与同目录 .log 里的 6/6、11/11、9/9、8/8 冲突。
+
+
+六、代码补丁记录（唯一一处对测试工程的改动）
+--------------------------------------------
+MODIFIED    : Tools/NetCryptoTest/Cpp/SimpleModulusOracle/main.cpp 第 76 行
+              （HEAD SHA256 B54694E26A7CA1847FE0150475B7C498BC802D68C5B4C5594903F252D182DD5C）
+DIFF        : `return ok ? 0 : ;`  ->  `return ok ? 0 : 1;`
+              即恢复 d72d46b 之前的原值，不是新写逻辑；改动 1 个字符。
+VERIFICATION: cd Tools/NetCryptoTest/Cpp/SimpleModulusOracle
+              cl /nologo /EHsc /std:c++17 /O2 /W3 /D_CRT_SECURE_NO_WARNINGS ^
+                 /Fe:oracle.exe SimpleModulusOracle.cpp main.cpp
+              .\oracle.exe ..\..\TestVectors\vectors.txt
+              期望：SUMMARY pass=13 fail=0（已实测得到）
+ROLLBACK    : cd D:\123\0.97 && git checkout -- Tools/NetCryptoTest/Cpp/SimpleModulusOracle/main.cpp
+              （不改动 git 历史，随时可还原到不可编译的 HEAD 状态）
+
+新增文件（均为测试产物，未触碰游戏代码）：
+  Tools/NetCryptoTest/server-lib-probe/probe.cpp
+  Tools/NetCryptoTest/server-lib-probe/probe_lib_vectors.cpp
+  Tools/NetCryptoTest/Results/environment-windows.txt
+  Tools/NetCryptoTest/Results/windows/  （本机全部实跑日志）
+  Tools/NetCryptoTest/Results/windows-reproduction-report.txt（本文件）
+
+
+七、服务端 SimpleModulus.lib 审计（原任务标 NOT RUN，本机完成了）
+--------------------------------------------------------------
+库：Source\MuServer\gameserver\GameServer\Source\SimpleModulus.lib
+SHA256：E16F5E13C5F473E9C24953ECC3BC92C10620D47AA450F4526366D8BD04C523DE
+格式：COFF/PE 归档，machine = 0x014C (i386)，29 个 section，
+      time date stamp = 2002-11-18，符号表 78 项，唯一成员 .\Release\SimpleModulus.obj
+导出符号（完整）：??0CSimpleModulus@@QAE@XZ / ??1CSimpleModulus@@UAE@XZ /
+      ?Init@@QAEXXZ / ?Encrypt@@QAEHPAX0H@Z / ?Decrypt@@QAEHPAX0H@Z /
+      ?EncryptBlock@@IAEXPAX0H@Z / ?DecryptBlock@@IAEHPAX0@Z /
+      ?AddBits@@ / ?Shift@@ / ?GetByteOfBit@@ /
+      ?SaveAllKey@@ / ?LoadAllKey@@ / ?SaveEncryptionKey@@ / ?LoadEncryptionKey@@ /
+      ?SaveDecryptionKey@@ / ?LoadDecryptionKey@@ / ?SaveKey@@ / ?LoadKey@@ /
+      ?s_dwSaveLoadXOR@CSimpleModulus@@1PAKA
+链接：
+  第 1 次（x86 cl，直接给 .lib）→ LNK1104 无法打开 LIBC.lib
+   原因：2002 年的库 .drectve 里写着默认库 LIBC（VC6 静态 CRT），现代 VS 不再提供。
+  第 2 次（/link /NODEFAULTLIB:LIBC）→ 链接成功，probe.exe 正常运行。
+算法审计（合成密钥，非真实 Enc/Dec.dat）：
+  把与 oracle 完全相同的合成密钥喂给 .lib 自己的 Encrypt/Decrypt，
+  单块 5 条 + 多块 3 条，共 8/8 密文与 oracle/参考模型逐字节一致，
+  往返解密明文与有效长度全对（LIBSUMMARY pass=8 fail=0）。
+  → 结论：服务端预编译库的算法函数体与仓库里的 SimpleModulus.cpp 移植版、
+     C# 端口、Python 参考模型在单块与多块两条路径上一致（合成夹具范围内）。
+  仍未验证：.lib 与 gameserver 其它模块（giocp 收发、C3/C4 分支）的真实组合。
+
+
+八、仍未验证（NOT VERIFIED，不得写成已通过）
+--------------------------------------------
+1. 真实 C3/C4 联机协议兼容性：本工程只做离线封包框架比对，未真正收发。
+2. C2 长度字段字节序：客户端 End() 写小端、服务端 ExtractPacket 读大端，
+   脚本里为迁就服务端解析器按大端构图，wire 上到底谁对 → NOT VERIFIED。
+   （spe_xor_check.py / integration_check.py 的 NOTE 行也这么写）
+3. 真实密钥：全程只用合成夹具，未读取、未打印、未复制 Enc1.dat/Dec1.dat/
+   Enc2.dat/Dec2.dat。
+4. 客户端 SendPacket 局部缓冲未清零、尾块未初始化字节的真实风险：
+   沿用分支 Results/send-path-risk.txt 的静态分析，未在真实客户端上验证。
+5. 服务端 .lib 与 gameserver 运行时的整体一致性：只验证了库自身的加解密函数。
+6. 未启动服务端、未连接公网、未发送任何游戏包（除 clone 仓库本身）。
+
+
+九、下一步建议
+--------------
+1. 先修 HEAD：把 d72d46b 那两行三元表达式按原意改回（`: 1` 与 `: 0`），
+   否则任何人都无法从分支复现 C++ 13/13。建议直接在分支上补一个修正提交。
+2. 统一日志与脚本：要么把 stream/framing/keyload/SPE 的脚本补到 6/11/9/8 条真实用例，
+   要么把 Results 里那 4 个日志改回脚本能产出的 3/6/6/7，别让数字对不上。
+3. 建议给 C# 工程加一行可移植性说明：net8.0 目标 + 无 8.0 运行时机器需
+   DOTNET_ROLL_FORWARD=LatestMajor，或把 TFM 提到 net9.0/net10.0。
+4. 真实联机那一步必须另开任务：起服务端、抓 C3/C4 真实字节、比对 C2 大小端，
+   并把 .lib 接进 gameserver 实测。当前结果不能当作联机兼容的证明。

@@ -1,0 +1,7 @@
+RESULT name=F-C1-SHORT status=PASS kind=C3 S=11 size=13 serial=20 head=71 payload=0011
+RESULT name=F-C1-2BLK status=PASS kind=C3 S=22 i_size=11
+RESULT name=F-C3-BOUNDARY status=PASS body=184 S=253 kind=C3
+RESULT name=F-C4-BOUNDARY status=PASS body=192 S=264 kind=C4 size=267
+RESULT name=F-SERIAL-MISMATCH status=PASS frame_serial=20 serial_ok=False
+RESULT name=F-CORRUPT status=PASS reason=checksum
+FRAMING total=6 fails=0

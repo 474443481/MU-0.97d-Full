@@ -73,7 +73,7 @@ int main(int argc, char** argv)
         printf(" dec=");
         for (int i = 0; i < n; ++i) printf("%02X", pt[i]);
         printf(" declen=%d status=%s\n", decLen, ok ? "PASS" : "FAIL");
-        return ok ? 0 : ;
+        return ok ? 0 : 1;
     }
 
     // Cross-language mode: decrypt an externally supplied 11-byte ciphertext hex.

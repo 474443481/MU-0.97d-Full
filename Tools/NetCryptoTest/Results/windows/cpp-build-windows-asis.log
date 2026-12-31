@@ -1,0 +1,4 @@
+SimpleModulusOracle.cpp
+main.cpp
+main.cpp(76): error C2059: 语法错误:“;”
+正在生成代码...
