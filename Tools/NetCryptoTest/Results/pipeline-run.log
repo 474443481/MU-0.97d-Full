@@ -1,11 +1,11 @@
-[1/5] regenerate synthetic fixtures (keys + vectors)
+[1/8] regenerate synthetic fixtures (keys + vectors)
 moduli : ['0x10001', '0x10003', '0x10007', '0x10015']
 enc    : ['0x3', '0x5', '0x7', '0xb']
 dec    : ['0x5556', '0x3334', '0x6dba', '0x5d1f']
 xor    : ['0x1234', '0xbcef', '0x55aa', '0xff0']
 wrote 12 vectors
-[2/5] build C++ oracle
-[3/5] run C++ oracle vs vectors
+[2/8] build C++ oracle
+[3/8] run C++ oracle vs vectors
 KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK
 VECTORS loaded=12 from TestVectors/vectors.txt
 RESULT name=V1-FIXED plain=1122334455667788 len=8 cipher=22890D4F0855B232144570 dec=1122334455667788 declen=8 status=PASS
@@ -22,7 +22,7 @@ RESULT name=TAIL-6 plain=010203040506AAAA len=6 cipher=928809B10BFA43948CC4FF de
 RESULT name=TAIL-7 plain=01020304050607AA len=7 cipher=928809B10BE9B390706852 dec=01020304050607AA declen=7 status=PASS
 RESULT name=V1-CORRUPT cipher=22890D4F08AAB232144570 declen=-1 status=CHECKSUM-REJECTED
 SUMMARY pass=13 fail=0
-[4/5] run OpenMU reference + C++ vs reference compare
+[4/8] run OpenMU reference + C++ vs reference compare
 RESULT name=V1-FIXED plain=1122334455667788 len=8 cipher=22890D4F0855B232144570 dec=1122334455667788 declen=8 status=PASS
 RESULT name=V2-ZERO plain=0000000000000000 len=8 cipher=919003488B5E731260CDF8 dec=0000000000000000 declen=8 status=PASS
 RESULT name=V3-FF plain=FFFFFFFFFFFFFFFF len=8 cipher=EE6836AEC111502FD0CDF8 dec=FFFFFFFFFFFFFFFF declen=8 status=PASS
@@ -50,13 +50,13 @@ COMPARE name=V4-ASC cipher=878B2763C2C6936EBCCDF8 status=MATCH
 COMPARE name=V5-DESC cipher=94B806D800DE61ABE4CDF8 status=MATCH
 COMPARE name=V1-CORRUPT status=SIDE-ONLY (self-test, excluded from parity)
 COMPARE total=12 fails=0
-[5/5] C# build/run + cross-language C++<->C# check
+[5/8] C# build/run + cross-language C++<->C# check
 
 Build succeeded.
     0 Warning(s)
     0 Error(s)
 
-Time Elapsed 00:00:03.84
+Time Elapsed 00:00:03.35
 KEY-CHECK modulus!=0, gcd(enc,mod)=1, dec*enc=1 mod mod : OK
 VECTORS loaded=12 from ../../TestVectors/vectors.txt
 RESULT name=V1-FIXED plain=1122334455667788 len=8 cipher=22890D4F0855B232144570 dec=1122334455667788 declen=8 status=PASS
@@ -103,7 +103,7 @@ STREAM name=M2-FULL len=16 ref=22890D4F0855B23214457034FB07A50B1E20CE28CDF8 cpp=
 STREAM name=M-TAIL4 len=12 ref=22890D4F0855B232144570928815D08BC6225D8CC5FC cpp=22890D4F0855B232144570928815D08BC6225D8CC5FC cs=22890D4F0855B232144570928815D08BC6225D8CC5FC cpp_status=PASS cs_status=PASS status=MATCH
 STREAM name=M-TAIL1 len=9 ref=22890D4F0855B2321445709C0022B883C7B319286F53 cpp=22890D4F0855B2321445709C0022B883C7B319286F53 cs=22890D4F0855B2321445709C0022B883C7B319286F53 cpp_status=PASS cs_status=PASS status=MATCH
 STREAM total=3 fails=0
-[6/6] packet framing check (reference model: C3/C4 envelope, serial, size)
+[6/8] packet framing check (reference model: C3/C4 envelope, serial, size)
 RESULT name=F-C1-SHORT status=PASS kind=C3 S=11 size=13 serial=20 head=71 payload=0011
 RESULT name=F-C1-2BLK status=PASS kind=C3 S=22 i_size=11
 RESULT name=F-C3-BOUNDARY status=PASS body=184 S=253 kind=C3
@@ -111,7 +111,7 @@ RESULT name=F-C4-BOUNDARY status=PASS body=192 S=264 kind=C4 size=267
 RESULT name=F-SERIAL-MISMATCH status=PASS frame_serial=20 serial_ok=False
 RESULT name=F-CORRUPT status=PASS reason=checksum
 FRAMING total=6 fails=0
-[7/7] key-file chunk parser check (reference model: LoadKey id/size/fields)
+[7/8] key-file chunk parser check (reference model: LoadKey id/size/fields)
 RESULT name=K-ENC1 status=PASS fields=mod,enc,xor size=54
 RESULT name=K-DEC2 status=PASS fields=mod,dec,xor size=54
 RESULT name=K-ID status=PASS chunk id=0x1111
@@ -119,3 +119,13 @@ RESULT name=K-SIZE status=PASS declared size=1
 RESULT name=K-TRUNC status=PASS blob cut 3 bytes
 RESULT name=K-FIELD status=PASS field selection misaligned, decoded dec != fixture
 KEYLOAD total=6 fails=0
+[8/8] SPE chained-XOR assembly/extract check (reference model: StreamPacketEngine/Spe)
+RESULT name=X-C1-BODY status=PASS status=0 len=11 body=1122334455667788
+RESULT name=X-C1-MULTI status=PASS status=0 chunks=4+5 boundary-recurrence=ok
+RESULT name=X-C2-BODY status=PASS status=0 len=16 body=12B
+RESULT name=X-FILTER-WRAP status=PASS status=0 body=40B filter-idx-wrap=ok
+RESULT name=X-BAD-TYPE status=PASS status=1 expected=1
+RESULT name=X-INCOMPLETE status=PASS status=2 expected=2
+RESULT name=X-FILTER-MATCH status=PASS filter=32 bytes shared by StreamPacketEngine.h / Spe.h
+NOTE C2 size endianness: client End() writes WORD little-endian; server ExtractPacket reads C2 big-endian. Wire compatibility NOT VERIFIED.
+SPE-XOR total=7 fails=0
