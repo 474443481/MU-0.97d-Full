@@ -3,7 +3,6 @@
 //
 // Usage: SimpleModulusOracle [vectors.txt]
 //        SimpleModulusOracle --decrypt <11-byte ciphertext hex>
-//        SimpleModulusOracle --stream <8-aligned plaintext hex> <valid len>
 // Output: one RESULT line per vector, then a SUMMARY line.
 
 #include "SimpleModulusOracle.h"
@@ -43,7 +42,7 @@ int main(int argc, char** argv)
     CSimpleModulusOracle oracle;
     oracle.SetKeys(g_fixModulus, g_fixEncKey, g_fixDecKey, g_fixXorKey);
 
-    // --- startup key validation: modulus != 0, enc coprime, dec is inverse ---
+    // --- startup key validation: modulus != 0, enc coprime, dec is ---
     for (int i = 0; i < 4; ++i)
     {
         if (g_fixModulus[i] == 0) { printf("FATAL modulus[%d]==0\n", i); return 2; }
@@ -91,7 +90,7 @@ int main(int argc, char** argv)
         printf("DECRYPT cipher=%s plain=", hx);
         for (int i = 0; i < 8; ++i) printf("%02X", pt[i]);
         printf(" declen=%d\n", dl);
-        return dl < 0 ? 1 : 0;
+        return dl < 0 ? 1 : ;
     }
 
     std::vector<Vec> vecs;
